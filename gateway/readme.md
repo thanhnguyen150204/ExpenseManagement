@@ -1,44 +1,89 @@
-# API Gateway
+# 🚪 API Gateway
 
-## Overview
+Single entry point — routes requests, verifies JWT, handles CORS.
 
-The API Gateway serves as the single entry point for all client requests. It routes incoming requests to the appropriate backend microservice.
+## Tech Stack (suggested)
 
-## Responsibilities
-
-- **Request routing**: Forward requests to the correct service
-- **Load balancing**: Distribute traffic (if applicable)
-- **Authentication**: Validate tokens/credentials (optional)
-- **Rate limiting**: Protect services from overload (optional)
-- **CORS handling**: Allow frontend cross-origin requests
-- **Request/Response transformation**: Modify headers, paths as needed
-
-## Tech Stack
-
-| Component  | Choice             |
-|------------|--------------------|
-| Approach   | *(e.g., Nginx, Express, FastAPI, Kong, Traefik)* |
+| Component | Choice                              |
+| --------- | ----------------------------------- |
+| Approach  | Express (Node.js) / Nginx / FastAPI |
 
 ## Routing Table
 
-| External Path        | Target Service | Internal URL                   |
-|----------------------|----------------|--------------------------------|
-| `/api/service-a/*`   | Service A      | `http://service-a:5000/*`      |
-| `/api/service-b/*`   | Service B      | `http://service-b:5000/*`      |
+| External Path          | Target Service       | Internal URL                                       |
+| ---------------------- | -------------------- | -------------------------------------------------- |
+| `/api/auth/*`          | Identity Service     | `http://identity-service:5000/auth/*`              |
+| `/api/users/*`         | Identity Service     | `http://identity-service:5000/users/*`             |
+| `/api/transactions/*`  | Transaction Service  | `http://transaction-service:5000/transactions/*`   |
+| `/api/categories/*`    | Transaction Service  | `http://transaction-service:5000/categories/*`     |
+| `/api/budgets/*`       | Budget Service       | `http://budget-service:5000/budgets/*`             |
+| `/api/reports/*`       | Report Service       | `http://report-service:5000/reports/*`             |
+| `/api/ai/*`            | AI Service           | `http://ai-service:5000/ai/*`                      |
+| `/api/notifications/*` | Notification Service | `http://notification-service:5000/notifications/*` |
 
-## Running
+**Public routes (no JWT):** `POST /api/auth/register`, `POST /api/auth/login`, `GET /*/health`
 
-```bash
-# From project root
-docker compose up gateway --build
+## Sample Code (Node.js + Express)
+
+```javascript
+const express = require("express");
+const { createProxyMiddleware } = require("http-proxy-middleware");
+const cors = require("cors");
+const jwt = require("jsonwebtoken");
+const app = express();
+app.use(cors());
+
+// JWT middleware — skip public routes
+app.use((req, res, next) => {
+  const publicPaths = ["/api/auth/login", "/api/auth/register"];
+  if (publicPaths.includes(req.path) || req.path.endsWith("/health"))
+    return next();
+  const token = req.headers.authorization?.split(" ")[1];
+  if (!token) return res.status(401).json({ error: "No token" });
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch {
+    res.status(401).json({ error: "Invalid token" });
+  }
+});
+
+// Proxy routes
+const routes = {
+  "/api/auth": "http://identity-service:5000",
+  "/api/users": "http://identity-service:5000",
+  "/api/transactions": "http://transaction-service:5000",
+  "/api/categories": "http://transaction-service:5000",
+  "/api/budgets": "http://budget-service:5000",
+  "/api/reports": "http://report-service:5000",
+  "/api/ai": "http://ai-service:5000",
+  "/api/notifications": "http://notification-service:5000",
+};
+
+Object.entries(routes).forEach(([path, target]) => {
+  app.use(
+    path,
+    createProxyMiddleware({
+      target,
+      changeOrigin: true,
+      pathRewrite: { [`^${path}`]: path.replace("/api", "") },
+    }),
+  );
+});
+
+app.listen(8000);
 ```
 
-## Configuration
+**Dependencies:** `express http-proxy-middleware cors jsonwebtoken`
 
-The gateway uses Docker Compose networking. Services are accessible by their
-service names defined in `docker-compose.yml` (e.g., `service-a`, `service-b`).
+## Environment Variables
+
+| Variable     | Description                                   | Default      |
+| ------------ | --------------------------------------------- | ------------ |
+| `JWT_SECRET` | JWT signing key (must match Identity Service) | _(required)_ |
 
 ## Notes
 
-- Use service names (not `localhost`) for upstream URLs inside Docker
-- The gateway exposes port 8080 to the host
+- Exposes port **8080** externally, runs on **8000** internally
+- Frontend only needs one URL: `http://localhost:8080/api/...`
+- `JWT_SECRET` must be **identical** across Gateway and Identity Service
