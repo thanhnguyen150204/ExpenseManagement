@@ -6,6 +6,8 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import healthRoutes from "./routes/health.routes.js";
+import db from "./models/index.js";
+import sequelize from "./config/database.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -30,6 +32,21 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Transaction service is running on PORT: ${PORT}`);
-});
+async function start() {
+  try {
+    await sequelize.authenticate();
+    console.log("Database connection has been established successfully");
+
+    await sequelize.sync({ alter: false });
+    console.log("Database synced (tables created)");
+
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Transaction service is running on PORT: ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Unable to connect to the database:", error);
+    process.exit(1);
+  }
+}
+
+start();
