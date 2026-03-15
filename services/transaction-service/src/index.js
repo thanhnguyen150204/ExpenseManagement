@@ -9,6 +9,7 @@ import healthRoutes from "./routes/health.routes.js";
 import sequelize from "./config/database.js";
 import seedDefaultCategories from "./seeders/defaultCategories.js";
 import categoryRoutes from "./routes/category.routes.js";
+import transactionRoutes from "./routes/transaction.routes.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -22,6 +23,7 @@ app.use(express.json());
 // Routes
 app.use("/", healthRoutes);
 app.use("/categories", categoryRoutes);
+app.use("/transactions", transactionRoutes);
 
 // 404 handler
 app.use((_req, res) => {
