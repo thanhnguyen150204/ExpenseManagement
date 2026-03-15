@@ -6,8 +6,9 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import healthRoutes from "./routes/health.routes.js";
-import db from "./models/index.js";
 import sequelize from "./config/database.js";
+import seedDefaultCategories from "./seeders/defaultCategories.js";
+import categoryRoutes from "./routes/category.routes.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -20,6 +21,7 @@ app.use(express.json());
 
 // Routes
 app.use("/", healthRoutes);
+app.use("/categories", categoryRoutes);
 
 // 404 handler
 app.use((_req, res) => {
@@ -39,6 +41,8 @@ async function start() {
 
     await sequelize.sync({ alter: false });
     console.log("Database synced (tables created)");
+
+    await seedDefaultCategories();
 
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`Transaction service is running on PORT: ${PORT}`);
