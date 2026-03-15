@@ -1,7 +1,9 @@
 import db from "../models/index.js";
-const { Transaction, Category } = db;
-import { success, error } from "../utils/response.js";
+import { Op } from "sequelize";
+const { sequelize, Transaction, Category } = db;
+import { success, error, paginated } from "../utils/response.js";
 
+// GET /transactions/:id
 async function getById(req, res) {
   try {
     const tx = await Transaction.findByPk(req.params.id, {
@@ -17,14 +19,34 @@ async function getById(req, res) {
     if (!tx) return error(res, "Transaction not found", 404);
     return success(res, tx);
   } catch (err) {
-    console.error("Error in getById: ", err);
-    return error(res, 500, "Internal server error", err);
+    console.error("getById error:", err);
+    return error(res, "Internal Server Error", 500);
   }
 }
 
+// GET /transactions?type=&category_id=&start_date=&end_date=&user_id=&limit=&offset=
 async function getAll(req, res) {
   try {
-    const transactions = await Transaction.findAll({
+    const {
+      type,
+      category_id,
+      start_date,
+      end_date,
+      user_id,
+      limit = 20,
+      offset = 0,
+    } = req.query;
+    const where = {};
+    if (type) where.type = type;
+    if (category_id) where.category_id = category_id;
+    if (user_id) where.user_id = user_id;
+    if (start_date || end_date) {
+      where.transaction_date = {};
+      if (start_date) where.transaction_date[Op.gte] = start_date;
+      if (end_date) where.transaction_date[Op.lte] = end_date;
+    }
+    const { count, rows } = await Transaction.findAndCountAll({
+      where,
       include: [
         {
           model: Category,
@@ -36,20 +58,60 @@ async function getAll(req, res) {
         ["transaction_date", "DESC"],
         ["created_at", "DESC"],
       ],
+      limit: parseInt(limit, 10),
+      offset: parseInt(offset, 10),
     });
-    return success(res, transactions);
+    return paginated(
+      res,
+      rows,
+      count,
+      parseInt(limit, 10),
+      parseInt(offset, 10),
+    );
   } catch (err) {
     console.error("getAll error:", err);
     return error(res, "Internal Server Error", 500);
   }
 }
 
+// GET /transactions/balance?user_id=&start_date=&end_date=
+async function getBalance(req, res) {
+  try {
+    const { user_id, start_date, end_date } = req.query;
+    const [result] = await sequelize.query(
+      `
+      SELECT
+        COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) AS income,
+        COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS expense
+      FROM transactions
+      WHERE 1=1
+        ${user_id ? `AND user_id = :user_id` : ""}
+        ${start_date ? `AND transaction_date >= :start_date` : ""}
+        ${end_date ? `AND transaction_date <= :end_date` : ""}
+    `,
+      {
+        replacements: { user_id, start_date, end_date },
+        type: sequelize.QueryTypes.SELECT,
+      },
+    );
+    const income = parseFloat(result.income);
+    const expense = parseFloat(result.expense);
+    return success(res, {
+      income,
+      expense,
+      balance: income - expense,
+    });
+  } catch (err) {
+    console.error("getBalance error:", err);
+    return error(res, "Internal Server Error", 500);
+  }
+}
+
+// POST /transactions
 async function create(req, res) {
   try {
     const category = await Category.findByPk(req.body.category_id);
-    if (!category) {
-      return error(res, "Category not found", 404);
-    }
+    if (!category) return error(res, "Category not found", 404);
     const tx = await Transaction.create(req.body);
     const result = await Transaction.findByPk(tx.id, {
       include: [
@@ -67,6 +129,7 @@ async function create(req, res) {
   }
 }
 
+// PUT /transactions/:id
 async function update(req, res) {
   try {
     const tx = await Transaction.findByPk(req.params.id);
@@ -92,6 +155,7 @@ async function update(req, res) {
   }
 }
 
+// DELETE /transactions/:id
 async function remove(req, res) {
   try {
     const tx = await Transaction.findByPk(req.params.id);
@@ -104,4 +168,4 @@ async function remove(req, res) {
   }
 }
 
-export default { getById, getAll, create, update, remove };
+export default { getById, getAll, getBalance, create, update, remove };

@@ -6,6 +6,7 @@ import transactionController from "../controllers/transaction.controller.js";
 const router = Router();
 
 router.get("/", transactionController.getAll);
+router.get("/balance", transactionController.getBalance);
 router.get("/:id", transactionController.getById);
 router.post(
   "/",

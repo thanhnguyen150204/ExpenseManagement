@@ -12,9 +12,9 @@ async function getAll(req, res) {
     });
 
     return success(res, categories);
-  } catch (error) {
-    console.error("Error fetching categories:", error);
-    return error(res, "Failed to fetch categories");
+  } catch (err) {
+    console.error("Error fetching categories:", err);
+    return error(res, "Failed to fetch categories", 500);
   }
 }
 
