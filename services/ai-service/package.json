@@ -1,0 +1,24 @@
+{
+  "name": "ai-service",
+  "version": "1.0.0",
+  "description": "AI Service - Smart spending analysis using LLM via OpenRouter",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js"
+  },
+  "dependencies": {
+    "axios": "^1.13.6",
+    "cors": "^2.8.6",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "helmet": "^8.1.0",
+    "joi": "^18.0.2",
+    "morgan": "^1.10.1",
+    "openai": "^6.29.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
