@@ -6,6 +6,7 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import healthRoutes from "./routes/health.routes.js";
+import aiRoutes from "./routes/ai.routes.js";
 
 const app = express();
 const PORT = process.env.PORT || 5005;
@@ -18,6 +19,7 @@ app.use(express.json());
 
 // Routes
 app.use("/", healthRoutes);
+app.use("/api/ai", aiRoutes);
 
 // 404 handler
 app.use((_req, res) => {
