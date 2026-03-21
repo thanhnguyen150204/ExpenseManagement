@@ -1,10 +1,9 @@
 import { chatWithTools } from "../mcp/engine.js";
-import { simpleChat } from "../config/openrouter.js";
+import { smartChat } from "../config/ai_manager.js";
 import { success, error } from "../utils/response.js";
 import { buildAnalyzePrompt } from "../prompts/analyze.js";
 import { buildCategorizePrompt } from "../prompts/categorize.js";
 import transactionService from "../services/transaction.services.js";
-
 
 export async function chat(req, res) {
   try {
@@ -29,10 +28,10 @@ export async function categorize(req, res) {
   try {
     const { description } = req.body;
     const prompt = buildCategorizePrompt(description);
-    
-    const aiResponse = await simpleChat(prompt.system, prompt.user);
+
+    const aiResponse = await smartChat(prompt.system, prompt.user);
     const parsed = JSON.parse(aiResponse);
-    
+
     return success(res, {
       suggested_category: parsed.category,
       display_category: parsed.display_category,
@@ -55,23 +54,23 @@ export async function analyze(req, res) {
       user_id,
       month,
       year,
-      limit: 100
+      limit: 100,
     });
-    
+
     const balanceData = await transactionService.getBalance({
       user_id,
       month,
-      year
+      year,
     });
 
     const prompt = buildAnalyzePrompt(
       transactionsData.data,
       balanceData.data,
       month,
-      year
+      year,
     );
 
-    const aiResponse = await simpleChat(prompt.system, prompt.user);
+    const aiResponse = await smartChat(prompt.system, prompt.user);
     const parsed = JSON.parse(aiResponse);
 
     return success(res, parsed);
@@ -91,13 +90,16 @@ export async function predict(req, res) {
     const balanceData = await transactionService.getBalance({
       user_id,
       month,
-      year
+      year,
     });
 
     const systemPrompt = `You are a financial forecaster. Predict the user's future spending for ${month}/${year} based on their current balance: ${JSON.stringify(balanceData.data)}. 
     Return ONLY a JSON: {"predicted_expense": number, "predicted_income": number, "note": "Vietnamese explanation"}`;
 
-    const aiResponse = await simpleChat(systemPrompt, "Predict my budget for the next month.");
+    const aiResponse = await smartChat(
+      systemPrompt,
+      "Predict my budget for the next month.",
+    );
     const parsed = JSON.parse(aiResponse);
 
     return success(res, parsed);
@@ -106,5 +108,3 @@ export async function predict(req, res) {
     return error(res, "Error predict", 500);
   }
 }
-
-
