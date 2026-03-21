@@ -1,11 +1,9 @@
 import { chatWithTools } from "../mcp/engine.js";
 import { smartChat } from "../config/ai_manager.js";
 import { success, error } from "../utils/response.js";
-import { buildAnalyzePrompt } from "../prompts/analyze.js";
 import { buildCategorizePrompt } from "../prompts/categorize.js";
-import transactionService from "../services/transaction.services.js";
 
-export async function chat(req, res) {
+export async function chatAI(req, res) {
   try {
     const { user_id, message } = req.body;
     const systemPrompt = `You are a smart financial assistant.
@@ -14,7 +12,7 @@ export async function chat(req, res) {
       1. Provide a concise, easy-to-understand answer.
       2. Format the response to be highly readable on a mobile UI (use bullet points or line breaks where appropriate).
       3. If no data is available from the tools, clearly state that there is no data.
-      4. IMPORTANT: Always respond in Vietnamese (for now), but be ready to adapt to other system languages in the future.`;
+      4. IMPORTANT: Always respond in Vietnamese (for now).`;
 
     const aiResponse = await chatWithTools(systemPrompt, message);
     return success(res, { reply: aiResponse });
@@ -49,58 +47,99 @@ export async function categorize(req, res) {
 export async function analyze(req, res) {
   try {
     const { user_id, month, year } = req.body;
+    const start_date = `${year}-${String(month).padStart(2, "0")}-01`;
+    const lastDay = new Date(year, month, 0).getDate();
+    const end_date = `${year}-${String(month).padStart(2, "0")}-${lastDay}`;
 
-    const transactionsData = await transactionService.getTransactions({
-      user_id,
-      month,
-      year,
-      limit: 100,
-    });
+    const systemPrompt = `You are a financial data analyst. You MUST use tools to fetch all transactions and the balance for user_id "${user_id}" from ${start_date} to ${end_date}.
 
-    const balanceData = await transactionService.getBalance({
-      user_id,
-      month,
-      year,
-    });
+    CORE RULES:
+    1. Language: Always provide the final values (summary, highlights, suggestions) in **Vietnamese**.
+    2. Data-Driven: Base your comments on the fetched numbers. Mention specific categories.
+    3. Output Format: Return ONLY a valid JSON object. No introductory or trailing text.
+    4. Professionalism: Use natural, encouraging, and clear Vietnamese.
 
-    const prompt = buildAnalyzePrompt(
-      transactionsData.data,
-      balanceData.data,
-      month,
-      year,
-    );
+    REQUIRED JSON STRUCTURE:
+    {
+      "summary": "Full summary of the financial situation (Vietnamese, 1-2 sentences)",
+      "highlights": [
+        "Insight 1 (Vietnamese, e.g., 'Dining out accounts for 40% of your expenses')",
+        "Insight 2 (Vietnamese)"
+      ],
+      "suggestions": [
+        "Actionable tip 1 (Vietnamese)",
+        "Actionable tip 2 (Vietnamese)"
+      ]
+    }`;
 
-    const aiResponse = await smartChat(prompt.system, prompt.user);
-    const parsed = JSON.parse(aiResponse);
+    const userMsg = `Please analyze my financial data for ${month}/${year}.`;
+    const aiResponse = await chatWithTools(systemPrompt, userMsg);
+
+    let parsed;
+    try {
+      parsed = JSON.parse(aiResponse);
+    } catch (e) {
+      parsed = { summary: aiResponse };
+    }
 
     return success(res, parsed);
   } catch (err) {
     console.error("analyze error:", err.message);
-    if (err instanceof SyntaxError) {
-      return error(res, "AI returned invalid format", 502);
-    }
     return error(res, "Error analyze", 500);
   }
 }
 
 export async function predict(req, res) {
   try {
-    const { user_id, month, year } = req.body;
+    const { user_id, months_history } = req.body;
 
-    const balanceData = await transactionService.getBalance({
-      user_id,
-      month,
-      year,
-    });
-
-    const systemPrompt = `You are a financial forecaster. Predict the user's future spending for ${month}/${year} based on their current balance: ${JSON.stringify(balanceData.data)}. 
-    Return ONLY a JSON: {"predicted_expense": number, "predicted_income": number, "note": "Vietnamese explanation"}`;
-
-    const aiResponse = await smartChat(
-      systemPrompt,
-      "Predict my budget for the next month.",
+    const now = new Date();
+    const startD = new Date(
+      now.getFullYear(),
+      now.getMonth() - months_history,
+      1,
     );
-    const parsed = JSON.parse(aiResponse);
+    const start_date = `${startD.getFullYear()}-${String(startD.getMonth() + 1).padStart(2, "0")}-01`;
+
+    const lastDay = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      0,
+    ).getDate();
+    const end_date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${lastDay}`;
+
+    const nextMonth =
+      new Date(now.getFullYear(), now.getMonth() + 1, 1).getMonth() + 1;
+    const nextYear = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      1,
+    ).getFullYear();
+
+    const systemPrompt = `You are a financial forecaster. You MUST use tools to fetch the user's transactions and balances from ${start_date} to ${end_date} for user_id "${user_id}".
+    After retrieving the history across these months, analyze the trend and predict their spending for the upcoming month: ${nextMonth}/${nextYear}.
+
+    Rules:
+    1. Respond in Vietnamese.
+    2. Return ONLY JSON with format:
+    {
+      "predicted_expense": 0,
+      "predicted_income": 0,
+      "by_category": [{"category": "Name", "predicted": 0}],
+      "note": "Brief explanation of the prediction"
+    }
+    3. Only return JSON, no additional explanation.
+    4. Predict based on the trends found via your tool calls.`;
+
+    const userMsg = `Predict spending for month ${nextMonth}/${nextYear} based on my recent history.`;
+    const aiResponse = await chatWithTools(systemPrompt, userMsg);
+
+    let parsed;
+    try {
+      parsed = JSON.parse(aiResponse);
+    } catch (e) {
+      parsed = { note: aiResponse };
+    }
 
     return success(res, parsed);
   } catch (err) {
