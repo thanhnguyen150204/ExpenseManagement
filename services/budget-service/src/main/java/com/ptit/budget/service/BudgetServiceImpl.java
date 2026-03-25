@@ -1,13 +1,17 @@
 package com.ptit.budget.service;
 
+import com.ptit.budget.client.TransactionClient;
 import com.ptit.budget.dto.BudgetRequest;
 import com.ptit.budget.dto.BudgetResponse;
+import com.ptit.budget.dto.BudgetStatusResponse;
 import com.ptit.budget.exception.ResourceNotFoundException;
 import com.ptit.budget.model.Budget;
 import com.ptit.budget.repository.BudgetRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -17,6 +21,7 @@ import java.util.stream.Collectors;
 public class BudgetServiceImpl implements BudgetService {
 
     private final BudgetRepository budgetRepository;
+    private final TransactionClient transactionClient;
 
     @Override
     public BudgetResponse createBudget(BudgetRequest request) {
@@ -39,6 +44,46 @@ public class BudgetServiceImpl implements BudgetService {
         return budgets.stream()
                 .map(BudgetResponse::fromEntity)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<BudgetStatusResponse> getBudgetStatus(UUID userId, Budget.Period period) {
+        List<Budget> budgets;
+        if (period != null) {
+            budgets = budgetRepository.findByUserIdAndPeriod(userId, period);
+        } else {
+            budgets = budgetRepository.findByUserIdAndIsActiveTrue(userId);
+        }
+
+        return budgets.stream().map(budget -> {
+            BigDecimal limit = budget.getAmountLimit();
+            BigDecimal spent = transactionClient.getTotalSpent(userId, budget.getCategoryId(), budget.getPeriod());
+            BigDecimal remaining = limit.subtract(spent);
+
+            int percentage = 0;
+            if (limit.compareTo(BigDecimal.ZERO) > 0) {
+                percentage = spent.multiply(new BigDecimal("100"))
+                        .divide(limit, RoundingMode.HALF_UP)
+                        .intValue();
+            }
+
+            String status = "on_track";
+            if (percentage >= 100) {
+                status = "exceeded";
+            } else if (percentage >= budget.getAlertThreshold()) {
+                status = "warning";
+            }
+
+            return BudgetStatusResponse.builder()
+                    .budgetId(budget.getId())
+                    .category(transactionClient.getCategoryName(budget.getCategoryId()))
+                    .limit(limit)
+                    .spent(spent)
+                    .remaining(remaining)
+                    .percentage(percentage)
+                    .status(status)
+                    .build();
+        }).collect(Collectors.toList());
     }
 
     @Override

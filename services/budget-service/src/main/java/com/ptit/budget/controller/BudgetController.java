@@ -2,6 +2,8 @@ package com.ptit.budget.controller;
 
 import com.ptit.budget.dto.BudgetRequest;
 import com.ptit.budget.dto.BudgetResponse;
+import com.ptit.budget.dto.BudgetStatusResponse;
+import com.ptit.budget.model.Budget;
 import com.ptit.budget.service.BudgetService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,13 @@ public class BudgetController {
     @GetMapping
     public ResponseEntity<List<BudgetResponse>> getAllBudgetsByUserId(@RequestParam("user_id") UUID userId) {
         return ResponseEntity.ok(budgetService.getAllBudgetsByUserId(userId));
+    }
+
+    @GetMapping("/status")
+    public ResponseEntity<List<BudgetStatusResponse>> getBudgetStatus(
+            @RequestParam("user_id") UUID userId,
+            @RequestParam(value = "period", required = false) Budget.Period period) {
+        return ResponseEntity.ok(budgetService.getBudgetStatus(userId, period));
     }
 
     @GetMapping("/{id}")
