@@ -2,15 +2,13 @@
 # Identity Service — Dockerfile
 # ==============================================
 #
-# ── Node.js (Express) ──
-# FROM node:20-alpine
-# WORKDIR /app
-# COPY package*.json ./
-# RUN npm ci --production
-# COPY src/ ./src/
-# EXPOSE 5000
-# CMD ["node", "src/index.js"]
-#
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --production
+COPY src/ ./src/
+EXPOSE 5000
+CMD ["node", "src/index.js"]
 # ── Python (FastAPI) ──
 # FROM python:3.12-slim
 # WORKDIR /app
@@ -32,4 +30,3 @@
 # EXPOSE 5000
 # CMD ["java", "-jar", "app.jar"]
 
-FROM scratch
