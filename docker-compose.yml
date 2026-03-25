@@ -98,8 +98,6 @@ services:
       - "${AI_SERVICE_PORT:-5005}:5000"
     environment:
       - TRANSACTION_SERVICE_URL=http://transaction-service:5000
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
     depends_on:
       - transaction-service
     networks:

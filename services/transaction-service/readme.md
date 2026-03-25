@@ -1,126 +1,87 @@
 # Transaction Service
 
-Core service — manages income/expense transactions and categories.
+Core service of the Expense Management System. Manages income and expense transactions along with their respective categories.
 
-## Tech Stack (suggested)
+## Tech Stack
 
-| Component | Choice            |
-| --------- | ----------------- |
-| Language  | Python / Node.js  |
-| Framework | FastAPI / Express |
-| Database  | PostgreSQL        |
+- **Language:** Node.js
+- **Framework:** Express.js
+- **Database:** MySQL
+- **ORM:** Sequelize
+- **Validation:** Joi
 
 ## API Endpoints
 
-### Transactions
+### 1. System
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Application health check |
 
-| Method | Endpoint                | Description            |
-| ------ | ----------------------- | ---------------------- |
-| GET    | `/health`               | Health check           |
-| POST   | `/transactions`         | Create transaction     |
-| GET    | `/transactions`         | List (with filters)    |
-| GET    | `/transactions/:id`     | Get detail             |
-| PUT    | `/transactions/:id`     | Update                 |
-| DELETE | `/transactions/:id`     | Delete                 |
-| GET    | `/transactions/balance` | Total income - expense |
+### 2. Categories
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/categories` | List categories (filter: `?type=income` or `expense`) |
+| POST | `/categories` | Create a custom category |
+| PUT | `/categories/:id` | Update a custom category |
+| DELETE | `/categories/:id` | Delete a custom category |
 
-**Query params:** `?type=income|expense` `&category_id=` `&start_date=` `&end_date=` `&limit=20` `&offset=0`
+### 3. Transactions
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/transactions` | List transactions |
+| GET | `/transactions/:id` | Get transaction details |
+| POST | `/transactions` | Create a transaction |
+| PUT | `/transactions/:id` | Update a transaction |
+| DELETE | `/transactions/:id` | Delete a transaction |
+| GET | `/transactions/balance` | Get total income, expense, and balance |
 
-### Categories
+**Transaction Filters & Pagination (Query Params):**
+- `type`: income or expense
+- `category_id`: UUID
+- `user_id`: UUID
+- `start_date`: YYYY-MM-DD
+- `end_date`: YYYY-MM-DD
+- `limit`: Default 20
+- `offset`: Default 0
 
-| Method | Endpoint          | Description            |
-| ------ | ----------------- | ---------------------- |
-| GET    | `/categories`     | List all categories    |
-| POST   | `/categories`     | Create custom category |
-| PUT    | `/categories/:id` | Update                 |
-| DELETE | `/categories/:id` | Delete (custom only)   |
+## Data Models
 
-## Data Model
+**Category**
+- `id` (UUID, Primary Key)
+- `user_id` (UUID, Nullable for default categories)
+- `name` (String, Max 100)
+- `icon` (String, Max 50)
+- `color` (String, Hex format)
+- `type` (Enum: income, expense)
+- `is_default` (Boolean)
 
-```
-transactions                          categories
-├── id              UUID (PK)         ├── id          UUID (PK)
-├── user_id         UUID              ├── user_id     UUID|NULL (NULL=default)
-├── category_id     UUID (FK) ──────→ ├── name        VARCHAR ("Food")
-├── type            income|expense    ├── icon        VARCHAR
-├── amount          DECIMAL(15,2)     ├── color       VARCHAR ("#FF6B6B")
-├── currency        VARCHAR(3)        ├── type        income|expense
-├── description     TEXT              ├── is_default  BOOLEAN
-├── transaction_date DATE             └── created_at  TIMESTAMP
-├── payment_method  cash|card|bank|e_wallet
-├── note            TEXT
-├── created_at      TIMESTAMP
-└── updated_at      TIMESTAMP
-```
+**Transaction**
+- `id` (UUID, Primary Key)
+- `user_id` (UUID)
+- `category_id` (UUID, Foreign Key)
+- `type` (Enum: income, expense)
+- `amount` (Decimal)
+- `currency` (String, default: VND)
+- `description` (Text)
+- `transaction_date` (Date)
+- `payment_method` (Enum: cash, card, bank, e_wallet)
+- `note` (Text)
 
-### Default Categories (seed data)
+## Setup and Run
 
-| Name          | Type    |
-| ------------- | ------- |
-| Food & Drink  | expense |
-| Transport     | expense |
-| Housing       | expense |
-| Entertainment | expense |
-| Shopping      | expense |
-| Education     | expense |
-| Health        | expense |
-| Salary        | income  |
-| Bonus         | income  |
-| Investment    | income  |
+1. Install dependencies:
+   ```bash
+   yarn install
+   ```
 
-## Sample Code (Python + FastAPI)
+2. Make sure the MySQL database is running (configured via the main `docker-compose.yml`), then configure the `.env` file based on `.env.example`.
 
-```python
-from fastapi import FastAPI, Query
-from pydantic import BaseModel
-from datetime import date
-from typing import Optional
-from enum import Enum
-
-app = FastAPI(title="Transaction Service")
-
-class TxType(str, Enum):
-    income = "income"
-    expense = "expense"
-
-class TransactionCreate(BaseModel):
-    category_id: str
-    type: TxType
-    amount: float
-    description: Optional[str] = None
-    transaction_date: date
-    payment_method: str = "cash"
-
-@app.get("/health")
-def health():
-    return {"status": "ok"}
-
-@app.post("/transactions", status_code=201)
-def create(data: TransactionCreate):
-    # TODO: get user_id from JWT, save to DB
-    return {"id": "uuid", **data.dict()}
-
-@app.get("/transactions")
-def list_tx(type: Optional[TxType] = None, start_date: Optional[date] = None,
-            end_date: Optional[date] = None, limit: int = 20, offset: int = 0):
-    return {"data": [], "total": 0}
-
-@app.get("/transactions/balance")
-def balance():
-    return {"income": 0, "expense": 0, "balance": 0}
-```
-
-**Dependencies:** `fastapi uvicorn psycopg2-binary`
-
-## Environment Variables
-
-| Variable  | Description   | Default          |
-| --------- | ------------- | ---------------- |
-| `DB_HOST` | Database host | `transaction-db` |
-| `DB_NAME` | Database name | `transaction_db` |
+3. Start the development server:
+   ```bash
+   yarn dev
+   ```
 
 ## Notes
-
-- This is the **core service** — Budget, Report, and AI services depend on it
-- Seed **default categories** on DB initialization
-- Support both `income` and `expense` transaction types
+- Sequelize automatically synchronizes the database tables on startup.
+- Default categories are seeded automatically if the categories table is empty.
+- Default categories cannot be modified or deleted by users.
