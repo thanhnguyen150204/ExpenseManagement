@@ -35,3 +35,18 @@ export async function fetchBalance(params) {
     throw err;
   }
 }
+
+export async function fetchCategories() {
+  try {
+    const response = await client.get("/categories");
+    return response.data.data.map((cat) => ({
+      id: cat.id,
+      name: cat.name,
+      type: cat.type,
+    }));
+  } catch (err) {
+    console.error("fetchCategories error:", err.message);
+    throw err;
+  }
+}
+

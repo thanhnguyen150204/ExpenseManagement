@@ -1,4 +1,4 @@
-import { fetchTransactions, fetchBalance } from "./clients/transaction.mcp.js";
+import { fetchTransactions, fetchBalance, fetchCategories } from "./clients/transaction.mcp.js";
 
 export const availableTools = [
   {
@@ -57,6 +57,19 @@ export const availableTools = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "get_categories",
+      description:
+        "Retrieve all available spending/income categories. Use this tool when you need to know valid category names, classify a transaction, or provide category-specific advice.",
+      parameters: {
+        type: "object",
+        properties: {},
+        required: [],
+      },
+    },
+  },
 ];
 
 export const toolExecutors = {
@@ -65,5 +78,8 @@ export const toolExecutors = {
   },
   get_balance: async (args) => {
     return await fetchBalance(args);
+  },
+  get_categories: async () => {
+    return await fetchCategories();
   },
 };
