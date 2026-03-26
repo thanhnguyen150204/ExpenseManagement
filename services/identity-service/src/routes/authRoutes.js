@@ -121,4 +121,20 @@ router.get('/me', authMiddleware, async (req,res) => {
     }
 });
 
+router.post('/logout', authMiddleware, async(req,res)=>{
+    try{
+        const token = req.headers.authorization.split(' ')[1];
+        const expiredAt = new Date(req.user.exp*1000);
+        await pool.query(
+            'INSERT INTO token_blacklist (token, expired_at) VALUES (?,?)',
+            [token,expiredAt]
+        );
+        res.json({message: 'Logged out successfully'});
+    }
+    catch(error){
+        console.error('Logout error:', error);
+        res.status(500).json({error: 'Internal server error'});
+    }
+})
+
 module.exports = router;
