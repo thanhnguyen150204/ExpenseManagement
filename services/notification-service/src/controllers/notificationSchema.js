@@ -29,14 +29,14 @@ const sendNotification = async(req, res)=>{
     res.status(500).json({error: 'Internal server error'});
 }; 
 // get list notification for user
-const getNotification = async(req, res)=>{
+const getNotifications = async(req, res)=>{
     try{
         const { user_id } = req.query;
         if(!user_id){
             return res.status(400).json({error: 'user_id is required'});
         }
         // -1 = DESC, select: hide 2 field default of MonggoDB 
-        const notification = await notification.find({user_id}).sort({created_at: -1}).select('-_id-_v'); 
+        const notification = await Notification.find({user_id}).sort({created_at: -1}).select('-_id-_v'); 
         const unread_count = await Notification.countDocuments({
             user_id,
             id_read: false
@@ -121,7 +121,7 @@ const deleteNotification = async(req, res)=> {
 };
 module.exports = {
     sendNotification,
-    getNotification,
+    getNotifications,
     getUnreadCount,
     markAsRead,
     markAllAsRead,
