@@ -1,28 +1,37 @@
 import { client as openrouterClient } from "../config/openrouter.js";
-import { mavisClient } from "../config/mavis.ai.js";
+import { client as gptClient } from "../config/gpt-server.js";
 import { availableTools, toolExecutors } from "./schema.js";
 
 async function executeChatCompletion(messages) {
   try {
-    console.log("[MCP Engine] Connecting via Mavis API with Tools...");
-    const response = await mavisClient.chat.completions.create({
-      model: process.env.MAVIS_OPENAI_MODEL,
+    console.log("[MCP Engine] Connecting via GPT with Tools...");
+    const response = await gptClient.chat.completions.create({
+      model: "gpt-5.4-nano",
       messages: messages,
       tools: availableTools,
       tool_choice: "auto",
-      temperature: 0.8,
+      temperature: 0.7,
     });
     return response.choices[0].message;
   } catch (err) {
-    console.error(`[MCP Engine] Mavis failed: ${err.message}. Falling back to OpenRouter...`);
+    console.error(
+      `[MCP Engine] GPT failed: ${err.message}. Falling back to OpenRouter...`,
+    );
+  }
+
+  try {
+    console.log("[MCP Engine] Connecting via OpenRouter with Tools...");
     const response = await openrouterClient.chat.completions.create({
       model: process.env.OPENROUTER_MODEL,
       messages: messages,
       tools: availableTools,
       tool_choice: "auto",
-      temperature: 0.8,
+      temperature: 0.7,
     });
     return response.choices[0].message;
+  } catch (err) {
+    console.error(`[MCP Engine] OpenRouter failed: ${err.message}.`);
+    throw err;
   }
 }
 
@@ -34,7 +43,7 @@ export async function chatWithTools(systemPrompt, userMessage) {
 
   while (true) {
     const responseMessage = await executeChatCompletion(messages);
-    
+
     messages.push(responseMessage);
     if (!responseMessage.tool_calls) {
       return responseMessage.content;

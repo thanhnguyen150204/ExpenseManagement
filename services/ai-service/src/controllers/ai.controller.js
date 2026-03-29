@@ -1,5 +1,5 @@
 import { chatWithTools } from "../mcp/engine.js";
-import { smartChat } from "../config/ai_manager.js";
+import { smartChat } from "../config/ai-manager.js";
 import { success, error } from "../utils/response.js";
 import { buildCategorizePrompt } from "../prompts/categorize.js";
 

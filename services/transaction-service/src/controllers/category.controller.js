@@ -18,6 +18,17 @@ async function getAll(req, res) {
   }
 }
 
+async function getById(req, res) {
+  try {
+    const category = await Category.findByPk(req.params.id);
+    if (!category) return error(res, "Category not found", 404);
+    return success(res, category);
+  } catch (err) {
+    console.error("getById category error:", err);
+    return error(res, "Internal Server Error", 500);
+  }
+}
+
 async function create(req, res) {
   try {
     const category = await Category.create({
@@ -66,4 +77,4 @@ async function remove(req, res) {
   }
 }
 
-export default { getAll, create, update, remove };
+export default { getAll, getById, create, update, remove };
