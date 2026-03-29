@@ -24,6 +24,12 @@ const ROUTES = [
     target: "http://localhost:5005",
     public: false,
   },
+  {
+    path: "/api/budgets",
+    target: "http://localhost:5001",
+    pathRewrite: { "^/api/budgets": "/budgets" },
+    public: false,
+  },
 ];
 
 export default ROUTES;

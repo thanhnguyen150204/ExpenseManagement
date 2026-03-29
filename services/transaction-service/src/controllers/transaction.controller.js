@@ -74,10 +74,9 @@ async function getAll(req, res) {
   }
 }
 
-// GET /transactions/balance?user_id=&start_date=&end_date=
 async function getBalance(req, res) {
   try {
-    const { user_id, start_date, end_date } = req.query;
+    const { user_id, start_date, end_date, category_id } = req.query;
     const [result] = await sequelize.query(
       `
       SELECT
@@ -86,11 +85,12 @@ async function getBalance(req, res) {
       FROM transactions
       WHERE 1=1
         ${user_id ? `AND user_id = :user_id` : ""}
+        ${category_id ? `AND category_id = :category_id` : ""}
         ${start_date ? `AND transaction_date >= :start_date` : ""}
         ${end_date ? `AND transaction_date <= :end_date` : ""}
     `,
       {
-        replacements: { user_id, start_date, end_date },
+        replacements: { user_id, start_date, end_date, category_id },
         type: sequelize.QueryTypes.SELECT,
       },
     );
