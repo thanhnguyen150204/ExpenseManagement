@@ -4,7 +4,8 @@
     "description": "Massages in-app notification - budget alerts, reminders, and summaries.",
     "main": "src/index.js",
     "scripts": {
-        "start": "node src/index.js"
+        "start": "node src/index.js",
+        "dev": "nodemon src/index.js"
     },
     "dependencies":{
         "dotenv": "^16.4.5",
@@ -12,5 +13,8 @@
         "jsonwebtoken": "^9.0.2",
         "mongoose":"^8.4.0",
         "uuid":"^9.0.0"
-    }
+    },
+    "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
 }
