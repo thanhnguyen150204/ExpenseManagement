@@ -1,0 +1,19 @@
+### Variables
+# Port 5000 khi chạy local (mvnw spring-boot:run)
+# Đổi thành 5004 khi chạy docker-compose
+@baseUrl = http://localhost:5000
+
+### 1. Health Check
+GET {{baseUrl}}/health
+
+### 2. Summary (tháng 3/2026)
+GET {{baseUrl}}/reports/summary?month=3&year=2026
+
+### 3. By Category (tháng 3/2026)
+GET {{baseUrl}}/reports/by-category?start_date=2026-03-01&end_date=2026-03-31
+
+### 4. Trends (6 tháng gần nhất)
+GET {{baseUrl}}/reports/trends?months=6
+
+### 5. Daily (tháng 3/2026)
+GET {{baseUrl}}/reports/daily?month=3&year=2026
