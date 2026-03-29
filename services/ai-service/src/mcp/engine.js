@@ -1,27 +1,19 @@
 import { client as openrouterClient } from "../config/openrouter.js";
-import { mavisClient } from "../config/mavis.ai.js";
 import { availableTools, toolExecutors } from "./schema.js";
 
 async function executeChatCompletion(messages) {
   try {
-    console.log("[MCP Engine] Connecting via Mavis API with Tools...");
-    const response = await mavisClient.chat.completions.create({
-      model: process.env.MAVIS_OPENAI_MODEL,
-      messages: messages,
-      tools: availableTools,
-      tool_choice: "auto",
-      temperature: 0.8,
-    });
-    return response.choices[0].message;
-  } catch (err) {
-    console.error(`[MCP Engine] Mavis failed: ${err.message}. Falling back to OpenRouter...`);
+    console.log("[MCP Engine] Connecting with Tools...");
     const response = await openrouterClient.chat.completions.create({
       model: process.env.OPENROUTER_MODEL,
       messages: messages,
       tools: availableTools,
       tool_choice: "auto",
-      temperature: 0.8,
+      temperature: 0.7,
     });
+    return response.choices[0].message;
+  } catch (err) {
+    console.error(`[MCP Engine] OpenRouter failed: ${err.message}.`);
     return response.choices[0].message;
   }
 }
@@ -34,7 +26,7 @@ export async function chatWithTools(systemPrompt, userMessage) {
 
   while (true) {
     const responseMessage = await executeChatCompletion(messages);
-    
+
     messages.push(responseMessage);
     if (!responseMessage.tool_calls) {
       return responseMessage.content;
