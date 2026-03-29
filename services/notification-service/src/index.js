@@ -1,11 +1,11 @@
 require('dotenv').config();
 const express = require('express');
 const connectDB = require('./config/db');
-const notificationRoutes = require('/routers/notificationRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 const app = express();
 
 app.use(express.json());
-app.get('/heatth', (req, res)=>{
+app.get('/health', (req, res)=>{
     res.status(200).json({status: 'ok'});
 });
 app.use('/api/notifications', notificationRoutes);

@@ -15,5 +15,5 @@ router.get('/', getNotifications);
 router.get('/unread-count', getUnreadCount);
 router.put('/read-all', markAllAsRead);
 router.put('/:id/read', markAsRead);
-router.delete('/id', deleteNotification);
+router.delete('/:id', deleteNotification);
 module.exports = router;

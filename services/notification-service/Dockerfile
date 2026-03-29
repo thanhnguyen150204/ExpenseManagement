@@ -3,7 +3,7 @@
 # Chọn 1 trong các template bên dưới, uncomment và chỉnh sửa
 # ==============================================
 #
-Node.js (Express) ──
+#Node.js (Express) ──
 FROM node:20-alpine
 WORKDIR /app
 COPY package*.json ./

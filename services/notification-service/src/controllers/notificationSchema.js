@@ -5,7 +5,7 @@ const Notification = require('../models/Notification');
 const sendNotification = async(req, res)=>{
     try{
         const {user_id, type, title, message, data} = req.body;
-        if (user_id || !type || !title || !message){
+        if (!user_id || !type || !title || !message){
             return res.status(400).json({error: 'user_id, type, title, and message are required'});
             }
         const notification = new Notification({
@@ -22,11 +22,12 @@ const sendNotification = async(req, res)=>{
 
     }catch(error){
         console.error('Send notification error:', error);
-    }
+    
     if(error.name == 'ValidationError'){
         return res.status(400).json({error: error.message});
     }
     res.status(500).json({error: 'Internal server error'});
+    }
 }; 
 // get list notification for user
 const getNotifications = async(req, res)=>{
@@ -36,10 +37,10 @@ const getNotifications = async(req, res)=>{
             return res.status(400).json({error: 'user_id is required'});
         }
         // -1 = DESC, select: hide 2 field default of MonggoDB 
-        const notification = await Notification.find({user_id}).sort({created_at: -1}).select('-_id-_v'); 
+        const notification = await Notification.find({user_id}).sort({created_at: -1}).select('-_id -__v'); 
         const unread_count = await Notification.countDocuments({
             user_id,
-            id_read: false
+            is_read: false
         });
         res.json({
             data: notification,
@@ -94,7 +95,7 @@ const markAllAsRead = async( req, res)=>{
         if(!user_id){
             return res.status(400).json({error: 'user_id is required'});
         }
-        const result = await Notisfication.updateMany(
+        const result = await Notification.updateMany(
             {user_id, is_read: false },{is_read: true}
         );
         res.json({success: true, modifiedCount: result.modifiedCount});
