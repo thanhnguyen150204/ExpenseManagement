@@ -12,7 +12,16 @@ async function initDatabase(){
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )
     `;
+const blacklistTable =  `
+    CREATE TABLE IF NOT EXISTS token_blacklist(
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        token TEXT NOT NULL,
+        expired_at TIMESTAMP NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`;
+
     await pool.query(sql);
-    console.log("Database initialized - users table ready");
+    await pool.query(blacklistTable);
+    console.log("Database initialized - users & token_blackelist tables ready");
 }
 module.exports = initDatabase;
