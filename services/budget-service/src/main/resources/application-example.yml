@@ -1,0 +1,28 @@
+# MẪU CẤU HÌNH CHO BUDGET SERVICE
+# Copy file này thành application-dev.yml hoặc cấu hình trực tiếp các biến môi trường sau:
+
+server:
+  port: 5000
+
+spring:
+  application:
+    name: budget-service
+
+  datasource:
+    # Ở đây dùng biến môi trường để Docker có thể ghi đè.
+    # Nếu chạy local mà không có biến môi trường, nó sẽ fallback về giá trị sau dấu hai chấm (ví dụ: localhost)
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:budget_db}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USER:admin}
+    password: ${DB_PASSWORD:changeme}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+  jackson:
+    property-naming-strategy: SNAKE_CASE
