@@ -1,11 +1,6 @@
 const mongoose = require('mongoose');
 
 const notificationSchema = new mongoose.Schema({
-    id:{
-        type: String,
-        required: true,
-        unique: true
-    },
     // id of user receive notification
     user_id:{
         type: String,

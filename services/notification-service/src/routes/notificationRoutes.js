@@ -8,12 +8,14 @@ const {
     markAsRead,
     markAllAsRead,
     deleteNotification
-} = require('../controllers/notificationSchema');
+} = require('../controllers/notificationController');
 
-router.post('/send', sendNotification);
-router.get('/', getNotifications);
-router.get('/unread-count', getUnreadCount);
-router.put('/read-all', markAllAsRead);
-router.put('/:id/read', markAsRead);
-router.delete('/:id', deleteNotification);
+const authMiddleware = require('../middleware/auth');
+
+router.post('/send', sendNotification); // called by other services (Budget, AI)
+router.get('/', authMiddleware, getNotifications);
+router.get('/unread-count', authMiddleware, getUnreadCount);
+router.put('/read-all', authMiddleware, markAllAsRead);
+router.put('/read/:id', authMiddleware, markAsRead);
+router.delete('/:id', authMiddleware, deleteNotification);
 module.exports = router;
