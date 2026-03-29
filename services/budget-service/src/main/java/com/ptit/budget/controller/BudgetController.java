@@ -27,13 +27,13 @@ public class BudgetController {
     }
 
     @GetMapping
-    public ResponseEntity<List<BudgetResponse>> getAllBudgetsByUserId(@RequestParam("user_id") UUID userId) {
+    public ResponseEntity<List<BudgetResponse>> getAllBudgetsByUserId(@RequestHeader("x-user-id") UUID userId) {
         return ResponseEntity.ok(budgetService.getAllBudgetsByUserId(userId));
     }
 
     @GetMapping("/status")
     public ResponseEntity<List<BudgetStatusResponse>> getBudgetStatus(
-            @RequestParam("user_id") UUID userId,
+            @RequestHeader("x-user-id") UUID userId,
             @RequestParam(value = "period", required = false) Budget.Period period) {
         return ResponseEntity.ok(budgetService.getBudgetStatus(userId, period));
     }

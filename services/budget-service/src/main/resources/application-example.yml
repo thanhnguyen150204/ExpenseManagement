@@ -26,3 +26,8 @@ spring:
 
   jackson:
     property-naming-strategy: SNAKE_CASE
+
+# URL of Transaction Service
+app:
+  # Cấu hình đường dẫn gọi nội bộ sang Transaction Service
+  transaction-service-url: ${TRANSACTION_SERVICE_URL:http://localhost:5002}
