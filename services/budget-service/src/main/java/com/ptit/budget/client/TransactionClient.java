@@ -7,7 +7,6 @@ import java.util.UUID;
 
 /**
  * Interface để giao tiếp với Transaction Service.
- * Sau này sẽ dùng RestTemplate hoặc OpenFeign để gọi API thật.
  */
 public interface TransactionClient {
 
@@ -22,7 +21,6 @@ public interface TransactionClient {
 
     /**
      * Lấy tên của Category dựa vào ID
-     * (Thường Category cũng nằm bên Transaction Service hoặc Category Service)
      */
     String getCategoryName(UUID categoryId);
 }
