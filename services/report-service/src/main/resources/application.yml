@@ -1,0 +1,13 @@
+server:
+  port: 5000
+
+spring:
+  application:
+    name: report-service
+
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+# URL of Transaction Service (injected via docker-compose)
+app:
+  transaction-service-url: ${TRANSACTION_SERVICE_URL:http://localhost:5002}
