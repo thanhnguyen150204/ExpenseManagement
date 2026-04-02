@@ -1,6 +1,12 @@
-import { fetchTransactions, fetchBalance, fetchCategories } from "./clients/transaction.mcp.js";
+import {
+  fetchTransactions,
+  fetchBalance,
+  fetchCategories,
+} from "./clients/transaction.mcp.js";
+import { fetchBudgets, fetchBudgetStatus } from "./clients/budget.mcp.js";
 
 export const availableTools = [
+  // transaction
   {
     type: "function",
     function: {
@@ -70,6 +76,43 @@ export const availableTools = [
       },
     },
   },
+
+  // budget
+  {
+    type: "function",
+    function: {
+      name: "get_budgets",
+      description:
+        "Retrieve the user's budget list (spending limits per category/period). Use this when the user asks about their budget settings, limits, or how much they have allocated.",
+      parameters: {
+        type: "object",
+        properties: {
+          user_id: { type: "string", description: "The UUID of the user" },
+        },
+        required: ["user_id"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_budget_status",
+      description:
+        "Retrieve the user's budget status — how much they have spent vs the limit, percentage used, and whether they are on track, warning, or exceeded. Use this for questions about budget alerts or overspending.",
+      parameters: {
+        type: "object",
+        properties: {
+          user_id: { type: "string", description: "The UUID of the user" },
+          period: {
+            type: "string",
+            enum: ["weekly", "monthly", "yearly"],
+            description: "Filter by period (optional)",
+          },
+        },
+        required: ["user_id"],
+      },
+    },
+  },
 ];
 
 export const toolExecutors = {
@@ -81,5 +124,11 @@ export const toolExecutors = {
   },
   get_categories: async () => {
     return await fetchCategories();
+  },
+  get_budgets: async (args) => {
+    return await fetchBudgets(args);
+  },
+  get_budget_status: async (args) => {
+    return await fetchBudgetStatus(args);
   },
 };
