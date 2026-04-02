@@ -12,7 +12,7 @@ app.get("/health", (req, res) => {
 });
 app.use('/auth',authRoutes);
 app.use('/users',useRoutes);
-const PORT = 5000;
+const PORT = process.env.PORT || 5001;
  
 app.listen(PORT, () => {
   console.log(`Identity Service running on port ${PORT}`);

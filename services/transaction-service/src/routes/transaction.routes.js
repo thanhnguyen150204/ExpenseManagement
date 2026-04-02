@@ -2,12 +2,13 @@ import Router from "express";
 import validate from "../middlewares/validate.js";
 import transactionValidator from "../validators/transaction.validator.js";
 import transactionController from "../controllers/transaction.controller.js";
+import { authMiddleware } from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
-router.get("/", transactionController.getAll);
-router.get("/balance", transactionController.getBalance);
-router.get("/:id", transactionController.getById);
+router.get("/", authMiddleware, transactionController.getAll);
+router.get("/balance", authMiddleware, transactionController.getBalance);
+router.get("/:id", authMiddleware, transactionController.getById);
 router.post(
   "/",
   validate(transactionValidator.createTransactionSchema),
@@ -18,6 +19,6 @@ router.put(
   validate(transactionValidator.updateTransaction),
   transactionController.update,
 );
-router.delete("/:id", transactionController.remove);
+router.delete("/:id", authMiddleware, transactionController.remove);
 
 export default router;
