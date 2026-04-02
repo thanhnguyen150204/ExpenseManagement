@@ -1,0 +1,17 @@
+# MẪU CẤU HÌNH CHO REPORT SERVICE
+# Copy file này thành application-dev.yml hoặc cấu hình trực tiếp các biến môi trường sau:
+
+server:
+  port: 5000
+
+spring:
+  application:
+    name: report-service
+
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+# URL of Transaction Service
+app:
+  # Cấu hình đường dẫn gọi nội bộ sang Transaction Service
+  transaction-service-url: ${TRANSACTION_SERVICE_URL:http://localhost:5002}

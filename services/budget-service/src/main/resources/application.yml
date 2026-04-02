@@ -1,5 +1,5 @@
 server:
-  port: 5001
+  port: ${SERVER_PORT:5003}
 
 spring:
   application:
@@ -21,3 +21,7 @@ spring:
 
   jackson:
     property-naming-strategy: SNAKE_CASE
+
+# URL of Transaction Service
+app:
+  transaction-service-url: ${TRANSACTION_SERVICE_URL:http://localhost:5002}

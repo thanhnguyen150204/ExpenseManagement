@@ -1,0 +1,178 @@
+{
+	"info": {
+		"_postman_id": "c1f6b1e6-ae6a-4b9b-8e2b-f8d9b1c1d9b4",
+		"name": "Budget Service API",
+		"description": "Postman Collection for testing the Budget Service.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Health Check",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/health",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"health"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "2. Create Budget",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"var jsonData = pm.response.json();",
+							"pm.environment.set(\"budgetId\", jsonData.id);"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"user_id\": \"{{userId}}\",\n    \"category_id\": \"{{categoryId}}\",\n    \"amount_limit\": 5000000.0,\n    \"period\": \"monthly\",\n    \"alert_threshold\": 80\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/budgets",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"budgets"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "3. Get All Budgets by User ID",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/budgets?user_id={{userId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"budgets"
+					],
+					"query": [
+						{
+							"key": "user_id",
+							"value": "{{userId}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "4. Get Budget Status (Dashboard)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/budgets/status?user_id={{userId}}&period=monthly",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"budgets",
+						"status"
+					],
+					"query": [
+						{
+							"key": "user_id",
+							"value": "{{userId}}"
+						},
+						{
+							"key": "period",
+							"value": "monthly"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "5. Update Budget",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"user_id\": \"{{userId}}\",\n    \"category_id\": \"{{categoryId}}\",\n    \"amount_limit\": 8000000.0,\n    \"period\": \"monthly\",\n    \"alert_threshold\": 90\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/budgets/{{budgetId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"budgets",
+						"{{budgetId}}"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "6. Delete Budget",
+			"request": {
+				"method": "DELETE",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/budgets/{{budgetId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"budgets",
+						"{{budgetId}}"
+					]
+				}
+			},
+			"response": []
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:5000",
+			"type": "string"
+		},
+		{
+			"key": "userId",
+			"value": "123e4567-e89b-12d3-a456-426614174000",
+			"type": "string"
+		},
+		{
+			"key": "categoryId",
+			"value": "123e4567-e89b-12d3-a456-426614174001",
+			"type": "string"
+		}
+	]
+}

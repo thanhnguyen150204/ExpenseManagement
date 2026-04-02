@@ -6,7 +6,8 @@ import { success, error, paginated } from "../utils/response.js";
 // GET /transactions/:id
 async function getById(req, res) {
   try {
-    const tx = await Transaction.findByPk(req.params.id, {
+    const tx = await Transaction.findOne({
+      where: { id: req.params.id, user_id: req.userId },
       include: [
         {
           model: Category,
@@ -24,7 +25,7 @@ async function getById(req, res) {
   }
 }
 
-// GET /transactions?type=&category_id=&start_date=&end_date=&user_id=&limit=&offset=
+// GET /transactions?type=&category_id=&start_date=&end_date=&limit=&offset=
 async function getAll(req, res) {
   try {
     const {
@@ -32,10 +33,10 @@ async function getAll(req, res) {
       category_id,
       start_date,
       end_date,
-      user_id,
       limit = 20,
       offset = 0,
     } = req.query;
+    const user_id = req.userId;
     const where = {};
     if (type) where.type = type;
     if (category_id) where.category_id = category_id;
@@ -76,7 +77,8 @@ async function getAll(req, res) {
 
 async function getBalance(req, res) {
   try {
-    const { user_id, start_date, end_date, category_id } = req.query;
+    const { start_date, end_date, category_id } = req.query;
+    const user_id = req.userId;
     const [result] = await sequelize.query(
       `
       SELECT
@@ -110,9 +112,12 @@ async function getBalance(req, res) {
 // POST /transactions
 async function create(req, res) {
   try {
-    const category = await Category.findByPk(req.body.category_id);
-    if (!category) return error(res, "Category not found", 404);
-    const tx = await Transaction.create(req.body);
+    if (req.body.category_id) {
+      const category = await Category.findByPk(req.body.category_id);
+      if (!category) return error(res, "Category not found", 404);
+    }
+    const transactionData = { ...req.body, user_id: req.userId };
+    const tx = await Transaction.create(transactionData);
     const result = await Transaction.findByPk(tx.id, {
       include: [
         {
@@ -132,7 +137,7 @@ async function create(req, res) {
 // PUT /transactions/:id
 async function update(req, res) {
   try {
-    const tx = await Transaction.findByPk(req.params.id);
+    const tx = await Transaction.findOne({ where: { id: req.params.id, user_id: req.userId } });
     if (!tx) return error(res, "Transaction not found", 404);
     if (req.body.category_id) {
       const category = await Category.findByPk(req.body.category_id);
@@ -158,7 +163,7 @@ async function update(req, res) {
 // DELETE /transactions/:id
 async function remove(req, res) {
   try {
-    const tx = await Transaction.findByPk(req.params.id);
+    const tx = await Transaction.findOne({ where: { id: req.params.id, user_id: req.userId } });
     if (!tx) return error(res, "Transaction not found", 404);
     await tx.destroy();
     return success(res, { message: "Transaction deleted" });
