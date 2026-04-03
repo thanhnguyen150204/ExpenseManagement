@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../db');
 const authMiddleware = require('../middleware/auth');
+const {publishEvent} = require('../kafka/producer');
 // Router looks like mini app - group routes together
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
@@ -24,6 +25,7 @@ router.post('/register', async (req, res) => {
         const userId = uuidv4();
         await pool.query(
             'INSERT INTO users (id, email, password, name) VALUES (?,?,?,?)', [userId, email, hashedPassword, name]);
+        await publishEvent('user.registered', {userId,email,name});
         const token = jwt.sign({ userId, email }, JWT_SECRET, { expiresIn: '24h' });
         res.status(201).json({
             message: 'User registered successfully',
