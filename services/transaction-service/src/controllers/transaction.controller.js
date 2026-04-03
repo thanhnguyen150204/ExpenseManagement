@@ -2,7 +2,7 @@ import db from "../models/index.js";
 import { Op } from "sequelize";
 const { sequelize, Transaction, Category } = db;
 import { success, error, paginated } from "../utils/response.js";
-
+import { publishEvent }  from "../kafka/producer.js";
 // GET /transactions/:id
 async function getById(req, res) {
   try {
@@ -118,6 +118,14 @@ async function create(req, res) {
     }
     const transactionData = { ...req.body, user_id: req.userId };
     const tx = await Transaction.create(transactionData);
+    await publishEvent('transaction.created',{
+      userId: req.userId,
+      transactionId: tx.id,
+      amount: tx.amount,
+      type: tx.type,
+      category_id: tx.category_id,
+      transaction_date: tx.transaction_date,
+    });
     const result = await Transaction.findByPk(tx.id, {
       include: [
         {
