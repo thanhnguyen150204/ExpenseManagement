@@ -2,7 +2,7 @@ import { chatWithTools } from "../mcp/engine.js";
 import { smartChat } from "../config/ai-manager.js";
 import { success, error } from "../utils/response.js";
 import { buildCategorizePrompt } from "../prompts/categorize.js";
-
+import { publishEvent } from "../kafka/producer.js";
 export async function chatAI(req, res) {
   try {
     const { user_id, message } = req.body;
@@ -81,7 +81,14 @@ export async function analyze(req, res) {
     } catch (e) {
       parsed = { summary: aiResponse };
     }
+    await publishEvent('ai-insight',{
+      userId: user_id,
+      month,
+      year,
+      summary: parsed.summary || 'Complete analyze AI',
+      insightId: `${user_id}-${year}-${month}`,
 
+    });
     return success(res, parsed);
   } catch (err) {
     console.error("analyze error:", err.message);
