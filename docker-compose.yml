@@ -77,9 +77,11 @@ services:
       - DB_PASSWORD=${MYSQL_PASSWORD:-changeme}
       - TRANSACTION_SERVICE_URL=http://transaction-service:5000
       - NOTIFICATION_SERVICE_URL=http://notification-service:5000
+      - KAFKA_BROKER=kafka:29092
     depends_on:
       - mysql
       - transaction-service
+      - kafka
     networks:
       - app-network
 

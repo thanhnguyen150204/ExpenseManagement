@@ -25,3 +25,12 @@ spring:
 # URL of Transaction Service
 app:
   transaction-service-url: ${TRANSACTION_SERVICE_URL:http://localhost:5002}
+# Kafka configuration
+spring: 
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKER:kafka:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # Ensure message is sent to least 1 broker successfully
+      acks: 1

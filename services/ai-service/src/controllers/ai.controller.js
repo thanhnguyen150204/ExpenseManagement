@@ -81,7 +81,7 @@ export async function analyze(req, res) {
     } catch (e) {
       parsed = { summary: aiResponse };
     }
-    await publishEvent('ai-insight',{
+    await publishEvent('ai.insight', {
       userId: user_id,
       month,
       year,

@@ -1,5 +1,7 @@
 package com.ptit.budget.service;
-
+import com.ptit.budget.kafka.KafkaProducerService;
+import java.util.Map;
+import java.util.HashMap;
 import com.ptit.budget.client.TransactionClient;
 import com.ptit.budget.dto.BudgetRequest;
 import com.ptit.budget.dto.BudgetResponse;
@@ -15,13 +17,13 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
-
 @Service
 @RequiredArgsConstructor
 public class BudgetServiceImpl implements BudgetService {
 
     private final BudgetRepository budgetRepository;
     private final TransactionClient transactionClient;
+    private final KafkaProducerService kafkaProducerService;
 
     @Override
     public BudgetResponse createBudget(BudgetRequest request) {
@@ -72,6 +74,17 @@ public class BudgetServiceImpl implements BudgetService {
                 status = "exceeded";
             } else if (percentage >= budget.getAlertThreshold()) {
                 status = "warning";
+            }
+            if(!status.equals("on_track")){
+                Map<String,Object> event = new HashMap<>();
+                event.put("userId", userId.toString());
+                event.put("budgetId", budget.getId().toString());
+                event.put("budgetName", budget.getCategoryId().toString());
+                event.put("percentage", percentage);
+                event.put("spent", spent);
+                event.put("limit", limit);
+                event.put("status", status);
+                kafkaProducerService.publishEvent("budget.alert",event);
             }
 
             return BudgetStatusResponse.builder()

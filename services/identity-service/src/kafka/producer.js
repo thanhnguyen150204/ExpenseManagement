@@ -1,5 +1,5 @@
-const { kafka } = require('kafkajs');
-const kafka = new kafka({
+const { Kafka } = require('kafkajs');
+const kafka = new Kafka({
     clientId: 'identity-service',
     brokers: [process.env.KAFKA_BROKER],
 });
@@ -21,8 +21,8 @@ const connectProducer = async()=>{
         await connectProducer();
         await producer.send({
             topic,
-            message:[
-                { key: payload.userId?.toString(), values: JSON.stringify(payload)},
+            messages:[
+                { key: payload.userId?.toString(), value: JSON.stringify(payload)},
            ],
         });
         console.log(`Event published: ${topic}`);
