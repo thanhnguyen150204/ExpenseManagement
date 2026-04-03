@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const connectDB = require('./config/db');
 const notificationRoutes = require('./routes/notificationRoutes');
+const {startConsumer, stopConsumer} = require('./kafka/consummer');
 const app = express();
 
 app.use(express.json());
@@ -16,3 +17,9 @@ app.listen(PORT, ()=>{
 });
 
 connectDB();
+startConsumer();
+//while docker stop container, it sends sigterm -> to handle kafka cosumer
+process.on('SIGTERM',async()=>{
+    await stopConsumer();
+    process.exit(0);
+});
