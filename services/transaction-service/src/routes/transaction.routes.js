@@ -7,7 +7,7 @@ import { authMiddleware } from "../middlewares/authMiddleware.js";
 const router = Router();
 
 router.get("/", authMiddleware, transactionController.getAll);
-router.get("/balance", authMiddleware, transactionController.getBalance);
+router.get("/balance", transactionController.getBalance);
 router.get("/:id", authMiddleware, transactionController.getById);
 router.post(
   "/",

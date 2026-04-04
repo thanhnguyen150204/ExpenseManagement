@@ -78,7 +78,7 @@ async function getAll(req, res) {
 async function getBalance(req, res) {
   try {
     const { start_date, end_date, category_id } = req.query;
-    const user_id = req.userId;
+    const user_id = req.userId || req.query.user_id;
     const [result] = await sequelize.query(
       `
       SELECT

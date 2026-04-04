@@ -13,6 +13,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -72,8 +77,19 @@ public class RestTemplateTransactionClient implements TransactionClient {
         log.info("Calling Transaction Service: {}", url);
 
         try {
+            HttpHeaders headers = new HttpHeaders();
+            ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            if (attributes != null) {
+                HttpServletRequest request = attributes.getRequest();
+                String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+                if (authHeader != null) {
+                    headers.set(HttpHeaders.AUTHORIZATION, authHeader);
+                }
+            }
+            HttpEntity<?> entity = new HttpEntity<>(headers);
+
             ParameterizedTypeReference<BaseResponse<BalanceData>> responseType = new ParameterizedTypeReference<>() {};
-            ResponseEntity<BaseResponse<BalanceData>> response = restTemplate.exchange(url, HttpMethod.GET, null, responseType);
+            ResponseEntity<BaseResponse<BalanceData>> response = restTemplate.exchange(url, HttpMethod.GET, entity, responseType);
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null && response.getBody().isSuccess()) {
                 BalanceData data = response.getBody().getData();
@@ -98,8 +114,19 @@ public class RestTemplateTransactionClient implements TransactionClient {
         log.info("Calling Transaction Service to get category name: {}", url);
 
         try {
+            HttpHeaders headers = new HttpHeaders();
+            ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            if (attributes != null) {
+                HttpServletRequest request = attributes.getRequest();
+                String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+                if (authHeader != null) {
+                    headers.set(HttpHeaders.AUTHORIZATION, authHeader);
+                }
+            }
+            HttpEntity<?> entity = new HttpEntity<>(headers);
+
             ParameterizedTypeReference<BaseResponse<CategoryData>> responseType = new ParameterizedTypeReference<>() {};
-            ResponseEntity<BaseResponse<CategoryData>> response = restTemplate.exchange(url, HttpMethod.GET, null, responseType);
+            ResponseEntity<BaseResponse<CategoryData>> response = restTemplate.exchange(url, HttpMethod.GET, entity, responseType);
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null && response.getBody().isSuccess()) {
                 CategoryData data = response.getBody().getData();

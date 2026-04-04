@@ -1,9 +1,20 @@
 server:
   port: ${SERVER_PORT:5003}
 
+# URL of Transaction Service
+app:
+  transaction-service-url: ${TRANSACTION_SERVICE_URL:http://localhost:5002}
+
 spring:
   application:
     name: budget-service
+  
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKER:kafka:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: 1
 
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:budget_db}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
@@ -20,17 +31,4 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
 
   jackson:
-    property-naming-strategy: SNAKE_CASE
-
-# URL of Transaction Service
-app:
-  transaction-service-url: ${TRANSACTION_SERVICE_URL:http://localhost:5002}
-# Kafka configuration
-spring: 
-  kafka:
-    bootstrap-servers: ${KAFKA_BROKER:kafka:29092}
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.apache.kafka.common.serialization.StringSerializer
-      # Ensure message is sent to least 1 broker successfully
-      acks: 1
+    property-naming-strategy: SNAKE_CASE
