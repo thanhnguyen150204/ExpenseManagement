@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:5003}
+  port: ${SERVER_PORT:5000}
 
 # URL of Transaction Service
 app:
@@ -31,4 +31,4 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
 
   jackson:
-    property-naming-strategy: SNAKE_CASE
+    property-naming-strategy: SNAKE_CASE
