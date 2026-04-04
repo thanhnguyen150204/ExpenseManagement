@@ -1,4 +1,4 @@
-const { kafka } = require('kafkajs');
+const { Kafka } = require('kafkajs');
 const TOPICS = require('./topics');
 const notificationHandler = require('../handlers/notificationHandler');
 
@@ -25,7 +25,7 @@ const startConsumer = async () => {
             eachMessage: async ({ topic, message})=>{
                 try{
                     const payload = JSON.parse(message.value.toString());
-                    console.log(`Received [${topic}]:`, err.message);
+                    console.log(`Received [${topic}]:`, payload);
                     await notificationHandler(topic, payload);
                 }catch(err){
                     console.error(`Error processing message from [${topic}]:`, err.message);

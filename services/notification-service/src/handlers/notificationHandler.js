@@ -1,11 +1,11 @@
 const Notification = require('../models/Notification');
 const TOPICS = require('../kafka/topics');
-const notificationHandler = async(TOPICS, payload)=>{
+const notificationHandler = async(topic, payload)=>{
     let notificationData = null;
     switch(topic){
         case TOPICS.USER_REGISTERED:
             notificationData = {
-                user_id: payload.user_id,
+                user_id: payload.userId,
                 type: 'daily_reminder',
                 title: "Chào mừng bạn!",
                 message:`Xin chào ${payload.email}! Tài khoản được tạo thành công.`,
@@ -14,10 +14,10 @@ const notificationHandler = async(TOPICS, payload)=>{
             break;
         case TOPICS.BUDGET_ALERT:
             notificationData = {
-                user_id: payload.user_id,
+                user_id: payload.userId,
                 type:"budget_alert",
                 title:'Cảnh báo ngân sách',
-                mesage: `Bạn đã dùng ${payload.percentage}% ngân sách "${payload.budgetName}".`,
+                message: `Bạn đã dùng ${payload.percentage}% ngân sách "${payload.budgetName}".`,
                 data: {
                     budgetId: payload.budgetId,
                     budgetName: payload.budgetName,
@@ -28,8 +28,8 @@ const notificationHandler = async(TOPICS, payload)=>{
             };
             break 
         case TOPICS.AI_INSIGHT:
-            notification = {
-                user_id : payload.user_id,
+            notificationData = {
+                user_id : payload.userId,
                 type: 'ai_insight',
                 title: 'Phân tích AI mới',
                 message: payload.summary,

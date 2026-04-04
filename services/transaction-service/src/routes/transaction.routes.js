@@ -11,6 +11,7 @@ router.get("/balance", authMiddleware, transactionController.getBalance);
 router.get("/:id", authMiddleware, transactionController.getById);
 router.post(
   "/",
+  authMiddleware,
   validate(transactionValidator.createTransactionSchema),
   transactionController.create,
 );
