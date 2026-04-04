@@ -63,7 +63,7 @@ public class BudgetServiceImpl implements BudgetService {
             int percentage = 0;
             if (limit.compareTo(BigDecimal.ZERO) > 0) {
                 percentage = spent.multiply(new BigDecimal("100"))
-                        .divide(limit, RoundingMode.HALF_UP)
+                        .divide(limit, 2, RoundingMode.HALF_UP)
                         .intValue();
             }
 
