@@ -8,6 +8,9 @@ const BASE_URL = process.env.TRANSACTION_SERVICE_URL || "http://localhost:5002";
 const client = axios.create({
   baseURL: BASE_URL,
   timeout: 10000,
+  headers: {
+    "x-internal-secret": process.env.JWT_SECRET || "your-super-secret-jwt-key-change-this"
+  }
 });
 
 export async function fetchTransactions(params) {
