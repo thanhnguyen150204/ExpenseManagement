@@ -6,8 +6,7 @@ const BUDGET_SERVICE_URL =
   process.env.BUDGET_SERVICE_URL || "http://budget-service:5000";
 const REPORT_SERVICE_URL =
   process.env.REPORT_SERVICE_URL || "http://report-service:5000";
-const AI_SERVICE_URL =
-  process.env.AI_SERVICE_URL || "http://ai-service:5005";
+const AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://ai-service:5005";
 const NOTIFICATION_SERVICE_URL =
   process.env.NOTIFICATION_SERVICE_URL || "http://notification-service:5000";
 
