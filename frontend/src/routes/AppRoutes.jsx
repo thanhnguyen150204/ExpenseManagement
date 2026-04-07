@@ -9,12 +9,14 @@ import Reports from "../pages/Reports";
 import AiAssistant from "../pages/AiAssistant";
 import Notifications from "../pages/Notifications";
 import Settings from "../pages/Settings";
+import Auth from "../pages/Auth";
 
 const AppRoutes = () => {
   return (
     <Routes>
+      <Route path="/" element={<Navigate to="/auth" replace />} />
+      <Route path="/auth" element={<Auth />} />
       <Route element={<MainLayout />}>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/transactions" element={<Transactions />} />
         <Route path="/categories" element={<Categories />} />
