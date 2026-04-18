@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { IoHomeOutline } from "react-icons/io5";
 import { AiOutlineTransaction } from "react-icons/ai";
 import { BiCategoryAlt } from "react-icons/bi";
@@ -8,8 +8,10 @@ import { ImStatsBars2 } from "react-icons/im";
 import { RiGeminiFill } from "react-icons/ri";
 import { GoBell } from "react-icons/go";
 import { CiSettings } from "react-icons/ci";
+import { IoLogOutOutline } from "react-icons/io5";
 
 import logoApp from "../assets/logo-app.png";
+import authService from "../config/authService";
 
 const mainNav = [
   { name: "Trang chủ", path: "/dashboard", icon: <IoHomeOutline /> },
@@ -30,9 +32,13 @@ const MAX_WIDTH = 400;
 const DEFAULT_WIDTH = 280;
 
 const Sidebar = () => {
+  const navigate = useNavigate();
   const [width, setWidth] = useState(DEFAULT_WIDTH);
   const [isResizing, setIsResizing] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const sidebarRef = useRef(null);
+
+  const user = authService.getUser();
 
   const startResizing = useCallback((e) => {
     e.preventDefault();
@@ -69,6 +75,12 @@ const Sidebar = () => {
       document.body.style.userSelect = "";
     };
   }, [isResizing, resize, stopResizing]);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    await authService.logout();
+    navigate("/auth");
+  };
 
   return (
     <aside
@@ -144,17 +156,26 @@ const Sidebar = () => {
       </nav>
 
       <div className="px-3 py-3 mt-auto">
-        <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer hover:bg-gray-50 transition-colors">
-          <div className="w-8 h-8 rounded-full bg-gray-200 shrink-0 overflow-hidden">
-            <img
-              src="https://i.pravatar.cc/150?img=11"
-              alt="Avatar"
-              className="w-full h-full object-cover"
-            />
+        <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl">
+          <div className="w-8 h-8 rounded-full bg-[#3626f4] shrink-0 flex items-center justify-center text-white font-bold text-sm">
+            {user?.name?.charAt(0)?.toUpperCase() || "U"}
           </div>
-          <span className="text-[14px] font-semibold text-gray-700 truncate">
-            User Profile
-          </span>
+          <div className="flex-1 min-w-0">
+            <span className="text-[14px] font-semibold text-gray-700 truncate block">
+              {user?.name || "User"}
+            </span>
+            <span className="text-[11px] text-gray-400 truncate block">
+              {user?.email || ""}
+            </span>
+          </div>
+          <button
+            onClick={handleLogout}
+            disabled={loggingOut}
+            title="Đăng xuất"
+            className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+          >
+            <IoLogOutOutline className="w-5 h-5" />
+          </button>
         </div>
       </div>
 

@@ -1,6 +1,7 @@
 import { useLocation } from "react-router-dom";
 import { CiSearch } from "react-icons/ci";
 import NotificationPanel from "./NotificationPanel";
+import authService from "../config/authService";
 
 const pathMap = {
   "/dashboard": "Trang chủ",
@@ -16,6 +17,7 @@ const pathMap = {
 const Header = () => {
   const location = useLocation();
   const currentLabel = pathMap[location.pathname] || "";
+  const user = authService.getUser();
 
   return (
     <header className="bg-white rounded-2xl shadow-sm flex items-center justify-between px-6 shrink-0 h-[70px]">
@@ -37,12 +39,16 @@ const Header = () => {
 
         <NotificationPanel />
 
-        <div className="w-8 h-8 rounded-full bg-gray-200 cursor-pointer overflow-hidden border border-gray-200">
-          <img
-            src="https://i.pravatar.cc/150?img=11"
-            alt="Avatar"
-            className="w-full h-full object-cover"
-          />
+        <div className="w-8 h-8 rounded-full bg-[#3626f4] cursor-pointer overflow-hidden border border-gray-200 flex items-center justify-center text-white font-bold text-sm">
+          {user?.avatar_url ? (
+            <img
+              src={user.avatar_url}
+              alt="Avatar"
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            user?.name?.charAt(0)?.toUpperCase() || "U"
+          )}
         </div>
       </div>
     </header>

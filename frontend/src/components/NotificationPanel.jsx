@@ -1,58 +1,42 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { GoBell } from "react-icons/go";
+import notificationService from "../config/notificationService";
 
-const mockNotifications = [
-  {
-    id: 1,
-    avatar: "https://i.pravatar.cc/150?img=3",
-    title: "Ngân sách Ăn uống",
-    message: "đã vượt quá 80% giới hạn ngân sách tháng này.",
-    time: "5 phút",
-    unread: true,
-  },
-  {
-    id: 2,
-    avatar: "https://i.pravatar.cc/150?img=5",
-    title: "Giao dịch mới",
-    message: "đã được thêm: -250.000đ cho Cafe sáng.",
-    time: "30 phút",
-    unread: true,
-  },
-  {
-    id: 3,
-    avatar: "https://i.pravatar.cc/150?img=8",
-    title: "Báo cáo tháng 3",
-    message: "đã sẵn sàng. Bấm để xem chi tiết thu chi.",
-    time: "2 giờ",
-    unread: true,
-  },
-  {
-    id: 4,
-    avatar: "https://i.pravatar.cc/150?img=12",
-    title: "Trợ lý AI",
-    message:
-      'gợi ý: "Bạn nên giảm chi tiêu Giải trí 15% để đạt mục tiêu tiết kiệm."',
-    time: "5 giờ",
-    unread: false,
-  },
-  {
-    id: 5,
-    avatar: "https://i.pravatar.cc/150?img=15",
-    title: "Danh mục mới",
-    message: "đã được tạo: Du lịch.",
-    time: "1 ngày",
-    unread: false,
-  },
-];
+// Helper: format time ago
+const timeAgo = (dateStr) => {
+  const now = new Date();
+  const date = new Date(dateStr);
+  const diffMs = now - date;
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return "Vừa xong";
+  if (diffMin < 60) return `${diffMin} phút`;
+  const diffHrs = Math.floor(diffMin / 60);
+  if (diffHrs < 24) return `${diffHrs} giờ`;
+  const diffDays = Math.floor(diffHrs / 24);
+  if (diffDays < 30) return `${diffDays} ngày`;
+  return `${Math.floor(diffDays / 30)} tháng`;
+};
+
+// Icon by notification type
+const typeIcon = {
+  budget_alert: "💰",
+  daily_reminder: "📋",
+  weekly_summary: "📊",
+  ai_insight: "🤖",
+};
 
 const NotificationPanel = () => {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loading, setLoading] = useState(false);
   const panelRef = useRef(null);
   const bellRef = useRef(null);
 
+  // Close panel on outside click
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (
@@ -68,12 +52,70 @@ const NotificationPanel = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Fetch notifications
+  const fetchNotifications = useCallback(async () => {
+    try {
+      setLoading(true);
+      const data = await notificationService.getAll();
+      setNotifications(data.data || []);
+      setUnreadCount(data.unread_count || 0);
+    } catch (err) {
+      console.error("Failed to fetch notifications:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Fetch unread count on mount, then poll every 30s
+  useEffect(() => {
+    const fetchCount = async () => {
+      try {
+        const data = await notificationService.getUnreadCount();
+        setUnreadCount(data.unread_count || 0);
+      } catch (err) {
+        // Silently fail — user might not be authenticated yet
+      }
+    };
+    fetchCount();
+    const interval = setInterval(fetchCount, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Fetch full list when panel opens
+  useEffect(() => {
+    if (isOpen) {
+      fetchNotifications();
+    }
+  }, [isOpen, fetchNotifications]);
+
+  // Mark single notification as read
+  const handleMarkAsRead = async (id) => {
+    try {
+      await notificationService.markAsRead(id);
+      setNotifications((prev) =>
+        prev.map((n) => (n._id === id ? { ...n, is_read: true } : n))
+      );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+    } catch (err) {
+      console.error("Failed to mark as read:", err);
+    }
+  };
+
+  // Mark all as read
+  const handleMarkAllAsRead = async () => {
+    try {
+      await notificationService.markAllAsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      setUnreadCount(0);
+    } catch (err) {
+      console.error("Failed to mark all as read:", err);
+    }
+  };
+
   const filteredNotifications =
     activeTab === "unread"
-      ? mockNotifications.filter((n) => n.unread)
-      : mockNotifications;
-
-  const unreadCount = mockNotifications.filter((n) => n.unread).length;
+      ? notifications.filter((n) => !n.is_read)
+      : notifications;
 
   const handleViewAll = () => {
     setIsOpen(false);
@@ -90,7 +132,7 @@ const NotificationPanel = () => {
         <GoBell className="w-6 h-6" />
         {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 rounded-full border-2 border-white text-[10px] font-bold text-white leading-none px-1">
-            {unreadCount}
+            {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
       </button>
@@ -103,6 +145,14 @@ const NotificationPanel = () => {
         >
           <div className="flex items-center justify-between px-5 pt-4 pb-2">
             <h3 className="text-xl font-bold text-gray-900">Thông báo</h3>
+            {unreadCount > 0 && (
+              <button
+                onClick={handleMarkAllAsRead}
+                className="text-[12px] font-semibold text-[#3626f4] hover:text-[#2a1dc0] transition-colors cursor-pointer"
+              >
+                Đọc tất cả
+              </button>
+            )}
           </div>
 
           <div className="flex gap-1 px-5 pb-3 mt-2">
@@ -129,22 +179,29 @@ const NotificationPanel = () => {
           </div>
 
           <div className="max-h-[560px] overflow-y-auto">
-            {filteredNotifications.length === 0 ? (
+            {loading ? (
+              <div className="px-5 py-8 text-center text-gray-400 text-sm">
+                <svg className="animate-spin w-6 h-6 mx-auto mb-2 text-[#3626f4]" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                </svg>
+                Đang tải...
+              </div>
+            ) : filteredNotifications.length === 0 ? (
               <div className="px-5 py-8 text-center text-gray-400 text-sm">
                 Không có thông báo nào
               </div>
             ) : (
               filteredNotifications.map((notif) => (
                 <div
-                  key={notif.id}
-                  className="flex items-start gap-3 px-5 py-3 hover:bg-gray-50 cursor-pointer transition-colors"
+                  key={notif._id}
+                  onClick={() => !notif.is_read && handleMarkAsRead(notif._id)}
+                  className={`flex items-start gap-3 px-5 py-3 hover:bg-gray-50 cursor-pointer transition-colors ${
+                    !notif.is_read ? "bg-[#FAFAFF]" : ""
+                  }`}
                 >
-                  <div className="w-10 h-10 rounded-full bg-gray-200 shrink-0 overflow-hidden">
-                    <img
-                      src={notif.avatar}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
+                  <div className="w-10 h-10 rounded-full bg-gray-100 shrink-0 flex items-center justify-center text-xl">
+                    {typeIcon[notif.type] || "🔔"}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-[13px] text-gray-800 leading-snug">
@@ -153,15 +210,15 @@ const NotificationPanel = () => {
                     </p>
                     <span
                       className={`text-[12px] mt-0.5 block ${
-                        notif.unread
+                        !notif.is_read
                           ? "text-[#3626f4] font-semibold"
                           : "text-gray-400"
                       }`}
                     >
-                      {notif.time}
+                      {timeAgo(notif.created_at)}
                     </span>
                   </div>
-                  {notif.unread && (
+                  {!notif.is_read && (
                     <div className="w-2.5 h-2.5 rounded-full bg-[#3626f4] shrink-0 mt-2" />
                   )}
                 </div>

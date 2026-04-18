@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import MainLayout from "../components/MainLayout";
+import PrivateRoute from "../components/PrivateRoute";
 
 import Dashboard from "../pages/Dashboard";
 import Transactions from "../pages/Transactions";
@@ -16,7 +17,11 @@ const AppRoutes = () => {
     <Routes>
       <Route path="/" element={<Navigate to="/auth" replace />} />
       <Route path="/auth" element={<Auth />} />
-      <Route element={<MainLayout />}>
+      <Route element={
+        <PrivateRoute>
+          <MainLayout />
+        </PrivateRoute>
+      }>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/transactions" element={<Transactions />} />
         <Route path="/categories" element={<Categories />} />

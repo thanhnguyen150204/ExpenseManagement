@@ -1,30 +1,22 @@
-# ==============================================
-# Report Service — Dockerfile
-# Chọn 1 trong các template bên dưới, uncomment và chỉnh sửa
-# ==============================================
-#
-# ── Node.js (Express) ──
-# FROM node:20-alpine
-# WORKDIR /app
-# COPY package*.json ./
-# RUN npm ci --production
-# COPY src/ ./src/
-# EXPOSE 5000
-# CMD ["node", "src/index.js"]
-#
-# ── Python (FastAPI) ──
-# FROM python:3.12-slim
-# WORKDIR /app
-# COPY requirements.txt .
-# RUN pip install --no-cache-dir -r requirements.txt
-# COPY src/ ./src/
-# EXPOSE 5000
-# CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "5000"]
-
-FROM node:20-alpine
+# Build stage
+FROM maven:3.9.6-eclipse-temurin-17 AS builder
 WORKDIR /app
-COPY package*.json ./
-RUN npm install --omit=dev
-COPY src/ ./src/
+# Copy pom and run go-offline for faster dependency resolution
+COPY pom.xml .
+RUN mvn dependency:go-offline
+
+# Copy source code and build jar
+COPY src ./src
+RUN mvn clean package -DskipTests
+
+# Run stage
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+# Extract jar from build stage
+COPY --from=builder /app/target/*.jar app.jar
+
+# Application port (must match application.yml / docker-compose.yml)
 EXPOSE 5000
-CMD ["node", "src/index.js"]
+
+# Run Spring Boot application
+ENTRYPOINT ["java", "-jar", "app.jar"]
