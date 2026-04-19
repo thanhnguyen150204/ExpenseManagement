@@ -1,7 +1,5 @@
 import axios from 'axios';
 
-// In dev: Vite proxy handles /api → gateway, so baseURL is empty
-// In production (Docker): set VITE_API_URL to gateway URL
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 const axiosClient = axios.create({
@@ -12,7 +10,6 @@ const axiosClient = axios.create({
   timeout: 15000,
 });
 
-// Request interceptor — auto-attach JWT token
 axiosClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('accessToken');
