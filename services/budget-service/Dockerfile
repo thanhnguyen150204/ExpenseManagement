@@ -5,17 +5,13 @@ WORKDIR /app
 COPY pom.xml .
 RUN mvn dependency:go-offline
 
-# Copy source code and build jar
 COPY src ./src
 RUN mvn clean package -DskipTests
 
-# Run stage
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
-# Extract jar from build stage
 COPY --from=builder /app/target/*.jar app.jar
 
-# Application port (must match application.yml / docker-compose.yml)
 EXPOSE 5000
 
 # Run Spring Boot application
