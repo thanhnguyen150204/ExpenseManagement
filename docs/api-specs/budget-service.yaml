@@ -1,0 +1,84 @@
+# ============================================
+# Budget Service — OpenAPI 3.0 Specification
+# ============================================
+openapi: 3.0.3
+info:
+  title: Budget Service API
+  description: Quản lý ngân sách và thiết lập hạn mức cảnh báo
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5003
+    description: Budget Service (Trực tiếp)
+  - url: http://localhost:8080/api/budgets
+    description: Qua Gateway
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: OK
+
+  /budgets:
+    get:
+      summary: Lấy danh sách ngân sách của user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+    post:
+      summary: Tạo ngân sách mới (Weekly, Monthly, Yearly)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                category_id:
+                  type: string
+                amount_limit:
+                  type: number
+                period:
+                  type: string
+                alert_threshold:
+                  type: number
+      responses:
+        '201':
+          description: Created
+          
+  /budgets/status:
+    get:
+      summary: Kiểm tra tình trạng chi tiêu so với ngân sách hiện tại (VD tính %)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK (Trả về List gồm limit, spent, percentage, status)
+
+  /budgets/{id}:
+    put:
+      summary: Cập nhật hạn mức ngân sách
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Updated
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { MdEmail, MdLockOutline, MdPerson } from "react-icons/md";
 import { FaWallet } from "react-icons/fa";
 import authService from "../config/authService";
+import logoApp from "../assets/logo-app.png";
 
 const Auth = () => {
   const navigate = useNavigate();
@@ -76,12 +77,16 @@ const Auth = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col justify-center items-center relative font-sans">
-      <div className="bg-white rounded-[24px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] w-full max-w-[480px] p-10 font-sans">
+    <div className="min-h-screen bg-[#F0F2F8] flex flex-col justify-center items-center relative font-sans overflow-hidden">
+      <div className="bg-white rounded-[16px] shadow-[0_4px_24px_rgba(0,0,0,0.07)] w-full max-w-[480px] p-10 font-sans z-10">
         <div className="flex flex-col items-center mb-8">
           <div className="flex items-center gap-3 mb-3">
-            <div className="bg-[#3B28CC] w-10 h-10 rounded-xl flex items-center justify-center">
-              <FaWallet className="text-white text-xl" />
+            <div className="bg-[#E5EAFF] w-10 h-10 rounded-xl flex items-center justify-center shadow-sm">
+              <img
+                src={logoApp}
+                alt="Logo"
+                className="w-full h-full object-cover"
+              />
             </div>
             <h1 className="text-[28px] font-bold text-gray-900 tracking-tight">
               ExpenseAI
@@ -92,32 +97,38 @@ const Auth = () => {
           </p>
         </div>
 
-        <div className="flex border-b border-gray-100 mb-8 mt-2">
+        <div className="flex border-b border-gray-100 mb-8 mt-2 relative">
           <button
-            className={`flex-1 pb-4 text-center text-[15px] font-semibold transition-colors duration-200 ${
+            className={`flex-1 pb-4 text-center text-[15px] font-semibold transition-colors duration-200 cursor-pointer relative ${
               activeTab === "login"
-                ? "text-[#3B28CC] border-b-2 border-[#3B28CC]"
+                ? "text-[#4F6EF7]"
                 : "text-gray-400 hover:text-gray-600"
             }`}
             onClick={() => switchTab("login")}
           >
             Đăng nhập
+            {activeTab === "login" && (
+              <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#4F6EF7] rounded-t-md shadow-[0_-2px_8px_rgba(79,110,247,0.3)]"></div>
+            )}
           </button>
           <button
-            className={`flex-1 pb-4 text-center text-[15px] font-semibold transition-colors duration-200 ${
+            className={`flex-1 pb-4 text-center text-[15px] font-semibold transition-colors duration-200 cursor-pointer relative ${
               activeTab === "register"
-                ? "text-[#3B28CC] border-b-2 border-[#3B28CC]"
+                ? "text-[#4F6EF7]"
                 : "text-gray-400 hover:text-gray-600"
             }`}
             onClick={() => switchTab("register")}
           >
             Đăng ký
+            {activeTab === "register" && (
+              <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#4F6EF7] rounded-t-md shadow-[0_-2px_8px_rgba(79,110,247,0.3)]"></div>
+            )}
           </button>
         </div>
 
         {error && (
           <div
-            className="mb-5 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-[14px] font-medium flex items-center gap-2"
+            className="mb-5 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-[14px] font-medium flex items-center gap-2 shadow-sm"
             style={{ animation: "fadeSlideDown 0.2s ease-out" }}
           >
             <svg
@@ -136,7 +147,7 @@ const Auth = () => {
         )}
         {success && (
           <div
-            className="mb-5 px-4 py-3 bg-green-50 border border-green-200 rounded-xl text-green-600 text-[14px] font-medium flex items-center gap-2"
+            className="mb-5 px-4 py-3 bg-green-50 border border-green-200 rounded-xl text-green-600 text-[14px] font-medium flex items-center gap-2 shadow-sm"
             style={{ animation: "fadeSlideDown 0.2s ease-out" }}
           >
             <svg
@@ -156,13 +167,13 @@ const Auth = () => {
 
         <form className="space-y-5" onSubmit={handleSubmit}>
           {activeTab === "register" && (
-            <div style={{ animation: "fadeSlideDown 0.25s ease-out" }}>
-              <label className="block text-[12px] font-bold text-gray-600 tracking-wide mb-2">
-                HỌ TÊN
+            <div>
+              <label className="block text-[12px] font-bold text-gray-500 tracking-wide mb-2 uppercase">
+                Họ Tên
               </label>
-              <div className="relative">
+              <div className="relative group">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <MdPerson className="text-gray-400 text-xl" />
+                  <MdPerson className="text-gray-400 text-xl group-focus-within:text-[#4F6EF7] transition-colors" />
                 </div>
                 <input
                   type="text"
@@ -170,19 +181,19 @@ const Auth = () => {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   disabled={loading}
-                  className="w-full pl-11 pr-4 py-3.5 bg-[#F3F4F6] border border-transparent rounded-xl text-[15px] text-gray-900 placeholder-gray-400 focus:bg-white focus:border-[#3B28CC] focus:ring-2 focus:ring-[#3B28CC]/20 outline-none transition-all duration-200 disabled:opacity-50"
+                  className="w-full pl-11 pr-4 py-3.5 bg-[#F8F9FA] border border-gray-100 rounded-xl text-[15px] text-gray-900 placeholder-gray-400 focus:bg-white focus:border-[#4F6EF7] focus:ring-4 focus:ring-[#4F6EF7]/10 outline-none transition-all duration-200 disabled:opacity-50 shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)] hover:shadow-sm focus:shadow-md"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-[12px] font-bold text-gray-600 tracking-wide mb-2">
-              EMAIL
+            <label className="block text-[12px] font-bold text-gray-500 tracking-wide mb-2 uppercase">
+              Email
             </label>
-            <div className="relative">
+            <div className="relative group">
               <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <MdEmail className="text-gray-400 text-xl" />
+                <MdEmail className="text-gray-400 text-xl group-focus-within:text-[#4F6EF7] transition-colors" />
               </div>
               <input
                 type="email"
@@ -190,28 +201,28 @@ const Auth = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={loading}
-                className="w-full pl-11 pr-4 py-3.5 bg-[#F3F4F6] border border-transparent rounded-xl text-[15px] text-gray-900 placeholder-gray-400 focus:bg-white focus:border-[#3B28CC] focus:ring-2 focus:ring-[#3B28CC]/20 outline-none transition-all duration-200 disabled:opacity-50"
+                className="w-full pl-11 pr-4 py-3.5 bg-[#F8F9FA] border border-gray-100 rounded-xl text-[15px] text-gray-900 placeholder-gray-400 focus:bg-white focus:border-[#4F6EF7] focus:ring-4 focus:ring-[#4F6EF7]/10 outline-none transition-all duration-200 disabled:opacity-50 shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)] hover:shadow-sm focus:shadow-md"
               />
             </div>
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="block text-[12px] font-bold text-gray-600 tracking-wide">
-                MẬT KHẨU
+              <label className="block text-[12px] font-bold text-gray-500 tracking-wide uppercase">
+                Mật Khẩu
               </label>
               {activeTab === "login" && (
                 <a
                   href="#"
-                  className="text-[13px] text-[#3B28CC] font-semibold hover:text-blue-800 transition-colors"
+                  className="text-[13px] text-[#4F6EF7] font-semibold hover:text-[#3d5ce5] transition-colors"
                 >
                   Quên mật khẩu?
                 </a>
               )}
             </div>
-            <div className="relative">
+            <div className="relative group">
               <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <MdLockOutline className="text-gray-400 text-xl" />
+                <MdLockOutline className="text-gray-400 text-xl group-focus-within:text-[#4F6EF7] transition-colors" />
               </div>
               <input
                 type="password"
@@ -219,7 +230,7 @@ const Auth = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={loading}
-                className="w-full pl-11 pr-4 py-3.5 bg-[#F3F4F6] border border-transparent rounded-xl text-[15px] text-gray-900 placeholder-gray-400 focus:bg-white focus:border-[#3B28CC] focus:ring-2 focus:ring-[#3B28CC]/20 outline-none transition-all duration-200 tracking-[0.2em] disabled:opacity-50"
+                className="w-full pl-11 pr-4 py-3.5 bg-[#F8F9FA] border border-gray-100 rounded-xl text-[15px] text-gray-900 placeholder-gray-400 focus:bg-white focus:border-[#4F6EF7] focus:ring-4 focus:ring-[#4F6EF7]/10 outline-none transition-all duration-200 tracking-[0.2em] disabled:opacity-50 shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)] hover:shadow-sm focus:shadow-md"
               />
             </div>
           </div>
@@ -227,11 +238,12 @@ const Auth = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#3B28CC] hover:bg-[#2e1ea8] text-white font-bold py-4 rounded-xl text-[15px] mt-2 transition-all duration-200 transform hover:-translate-y-[1px] shadow-[0_4px_12px_rgba(59,40,204,0.3)] hover:shadow-[0_6px_16px_rgba(59,40,204,0.4)] disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-2"
+            className="w-full bg-[#4F6EF7] hover:bg-[#3d5ce5] text-white font-bold py-4 rounded-xl text-[15px] mt-2 transition-all duration-200 transform hover:-translate-y-[2px] shadow-[0_4px_14px_rgba(79,110,247,0.4)] hover:shadow-[0_8px_20px_rgba(79,110,247,0.5)] active:shadow-inner active:translate-y-[1px] disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-2 relative overflow-hidden group"
           >
+            <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out"></div>
             {loading && (
               <svg
-                className="animate-spin w-5 h-5"
+                className="animate-spin w-5 h-5 relative z-10"
                 viewBox="0 0 24 24"
                 fill="none"
               >
@@ -250,33 +262,39 @@ const Auth = () => {
                 />
               </svg>
             )}
-            {loading
-              ? activeTab === "login"
-                ? "Đang đăng nhập..."
-                : "Đang đăng ký..."
-              : activeTab === "login"
-                ? "Đăng nhập"
-                : "Đăng ký"}
+            <span className="relative z-10">
+              {loading
+                ? activeTab === "login"
+                  ? "Đang đăng nhập..."
+                  : "Đang đăng ký..."
+                : activeTab === "login"
+                  ? "Đăng nhập"
+                  : "Đăng ký"}
+            </span>
           </button>
         </form>
 
-        <p className="mt-8 text-center text-[13px] text-gray-500 leading-relaxed px-4">
+        <p className="mt-8 text-center text-[13px] text-gray-400 leading-relaxed px-4">
           Bằng cách tiếp tục, bạn đồng ý với{" "}
-          <a href="#" className="font-semibold text-[#3B28CC] hover:underline">
+          <a href="#" className="font-semibold text-[#4F6EF7] hover:underline">
             Điều khoản dịch vụ
           </a>{" "}
           và{" "}
-          <a href="#" className="font-semibold text-[#3B28CC] hover:underline">
+          <a href="#" className="font-semibold text-[#4F6EF7] hover:underline">
             Chính sách bảo mật
           </a>{" "}
           của chúng tôi.
         </p>
       </div>
 
-      <div className="absolute bottom-6 right-6 bg-[#F3F4F6] text-gray-600 px-4 py-2.5 rounded-full flex items-center gap-2.5 text-[12px] font-bold tracking-wide shadow-sm border border-gray-100">
+      <div className="absolute bottom-6 right-6 bg-white text-gray-600 px-4 py-2.5 rounded-[12px] flex items-center gap-2.5 text-[12px] font-bold tracking-wide shadow-[0_4px_16px_rgba(0,0,0,0.05)] border border-gray-100 z-10">
         <div className="w-2 h-2 bg-green-500 rounded-full shadow-[0_0_8px_rgba(34,197,94,0.6)] animate-pulse"></div>
         HỆ THỐNG ỔN ĐỊNH
       </div>
+
+      {/* Decorative background elements for neumorphic 3D look */}
+      <div className="absolute top-[-100px] left-[-100px] w-96 h-96 bg-[#4F6EF7]/10 rounded-full blur-[100px] z-0 pointer-events-none"></div>
+      <div className="absolute bottom-[-100px] right-[-100px] w-96 h-96 bg-[#4F6EF7]/10 rounded-full blur-[100px] z-0 pointer-events-none"></div>
     </div>
   );
 };

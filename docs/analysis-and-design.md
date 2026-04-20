@@ -1,256 +1,425 @@
-# Analysis and Design — Step-by-Step Action Approach
+# Analysis and Design — Business Process Automation Solution
 
 > **Goal**: Analyze a specific business process and design a service-oriented automation solution (SOA/Microservices).
-> **Scope**: 4–6 week assignment — focus on **one business process**, not an entire system.
->
-> **Alternative to**: [`analysis-and-design-ddd.md`](analysis-and-design-ddd.md) (Domain-Driven Design approach).
-> Choose **one** approach, not both. Use this if your team prefers discovering service boundaries through **decomposing concrete actions** rather than domain modeling.
 
 **References:**
-1. *Service-Oriented Architecture: Analysis and Design for Services and Microservices* — Thomas Erl (2nd Edition)
-2. *Microservices Patterns: With Examples in Java* — Chris Richardson
-3. *Bài tập — Phát triển phần mềm hướng dịch vụ* — Hung Dang (available in Vietnamese)
+
+1. _Service-Oriented Architecture: Analysis and Design for Services and Microservices_ — Thomas Erl (2nd Edition)
+2. _Microservices Patterns: With Examples in Java_ — Chris Richardson
+3. _Bài tập — Phát triển phần mềm hướng dịch vụ_ — Hung Dang
 
 ---
 
-### How Step-by-Step Action differs from DDD
+## 1. 🎯 Problem Statement
 
-| | Step-by-Step Action (this document) | DDD |
-|---|---|---|
-| **Thinking direction** | Bottom-up: actions → group → service | Dual: top-down framing + bottom-up Event Storming |
-| **Service boundary decided by** | Similarity of actions/functions | Semantic boundary of business domain |
-| **Best suited for** | Small–medium systems, clearer technical scope | Complex business logic, multiple subdomains |
-| **Key risk** | Services may be fragmented by technical logic | Requires deep domain understanding upfront |
+Describe the specific business process (use case) your system addresses:
 
-Both approaches lead to a list of services with clear responsibilities. This approach is more structured and mechanical — useful when your team understands *what the system does* better than *what the business domain is*.
-
-### Progression Overview
-
-| Step | What you do | Output |
-|------|------------|--------|
-| **1.1** | Define the Business Process | Process diagram, actors, scope |
-| **1.2** | Survey existing systems | System inventory |
-| **1.3** | State non-functional requirements | NFR table |
-| **2.1–2.2** | Decompose process & filter unsuitable actions | Filtered action list |
-| **2.3** | Group reusable actions → Entity Service Candidates | Entity service table |
-| **2.4** | Group process-specific actions → Task Service Candidate | Task service table |
-| **2.5** | Map entities to REST Resources | Resource URI table |
-| **2.6** | Associate capabilities with resources and HTTP methods | **Service capabilities → API endpoints** |
-| **2.7** | Identify cross-cutting / high-autonomy candidates | Utility / Microservice Candidates |
-| **2.8** | Show how services collaborate | Service composition diagram |
-| **3.1** | Specify service contracts | OpenAPI endpoint tables |
-| **3.2** | Design internal service logic | Flowchart per service |
-
----
-
-## Part 1 — Analysis Preparation
-
-### 1.1 Business Process Definition
-
-Describe the **one** business process your team will automate. Keep scope realistic for 4–6 weeks.
-
-- **Domain**: *(e.g., Online Food Delivery, University Course Registration, ...)*
-- **Business Process**: *(e.g., "Customer places an order and receives delivery")*
-- **Actors**: *(e.g., Customer, Restaurant Owner, Delivery Driver)*
-- **Scope**: *(e.g., "From order placement to delivery confirmation — excluding payment settlement")*
+- **Domain**: Expense Personal Finance Management (Quản lý tài chính cá nhân)
+- **Problem**: Vấn đề cốt lõi là sự khó khăn của người dùng trong việc theo dõi chi tiêu liên tục và thiếu sự cảnh báo tự động khi mức chi tiêu sắp vượt ngưỡng an toàn của ngân sách.
+  - Người dùng ghi chép chi tiêu thủ công, phân tán.
+  - Thiếu cơ chế theo dõi tổng chi tiêu so với hạn mức (ngân sách) đã đề ra.
+  - Không có cảnh báo tự động khi ngân sách ở mức báo động (ví dụ: đã tiêu 80% ngân sách tháng).
+  - **Mục tiêu**: Tự động hóa quy trình **Thêm giao dịch chi tiêu, kiểm tra ngân sách và phát cảnh báo**, đảm bảo dữ liệu đồng bộ và người dùng nhận cấu hình cảnh báo một cách tức thời.
+- **Users/Actors**: Người dùng cá nhân
+- **Scope**:
+  - **In scope**:
+    - Xác thực: đăng nhập, đăng ký và cấp phát thẻ JWT.
+    - Giao dịch: thêm, sửa, xóa, lấy danh sách giao dịch thu/chi (thuộc các danh mục).
+    - Ngân sách: thiết lập hạn mức theo danh mục (tuần/tháng/năm), tính toán ngân sách còn lại dựa trên giao dịch.
+    - Báo cáo: tổng hợp dữ liệu chi tiêu hàng ngày, theo danh mục và xu hướng.
+    - Thông báo: gửi cảnh báo (Notification) tự động khi ngân sách vượt ngưỡng hoặc hết hạn.
+    - Trí tuệ tự nhiên (AI): Gợi ý phân loại giao dịch hoặc xem xét chi tiêu.
+  - **Out of Scope**:
+    - Tích hợp cổng thanh toán thực tế (Payment Gateway, Banking API).
+    - Tính năng kế toán phức tạp hoặc quản lý nợ doanh nghiệp.
 
 **Process Diagram:**
+![Process Diagram](asset/Process%20Diagram.png)
 
-*(Insert BPMN, flowchart, or image into `docs/asset/` and reference here)*
-
-> 💡 **Tip:** A good scope for this assignment is a process with 5–15 steps and 2–4 actors. If your process has more than 20 steps, narrow the scope.
+```plantuml
+@startuml
+|Người dùng|
+start
+:Mở ứng dụng & Đăng nhập;
+|Gateway & Identity Service|
+:Xác thực người dùng;
+if (Token hợp lệ?) then (Không)
+  :Trả về lỗi 401;
+  stop
+else (Có)
+endif
+|Người dùng|
+:Nhập thông tin giao dịch chi tiêu\n(Số tiền, Danh mục, Ngày, Ghi chú);
+:Bấm "Thêm Giao Dịch";
+|Transaction Service|
+:Tiếp nhận yêu cầu lưu giao dịch;
+:Nhận JWT / UserID;
+:Validate Dữ liệu (Amount, Category_ID);
+if (Category hợp lệ?) then (Không)
+  :Trả về 400 Bad Request;
+  stop
+else (Có)
+  :Lưu giao dịch vào MySQL;
+  :Gọi Kafka Producer phát event 'transaction.created';
+  :Trả về Object Transaction (201 Created);
+endif
+|Người dùng|
+:Nhận thông báo "Thêm giao dịch thành công";
+|Budget Service (Background)|
+:Nhận Event "transaction.created";
+:Gọi REST sang Transaction Service\nlấy Tổng chi tiêu hiện tại (getTotalSpent);
+:Lấy thông tin Ngân sách (Budget limit) từ MySQL;
+:Tính % = (Tổng chi / AmountLimit) * 100;
+if (% >= Ngưỡng Alert?) then (Có)
+  :Tạo cảnh báo vượt ngân sách;
+  :Gửi Event "budget.alert" qua Kafka;
+  |Notification Service (Background)|
+  :Nhận Event "budget.alert";
+  :Lưu thông báo vào MongoDB;
+  :Gửi Push Notification/Email tới Người dùng;
+else (Không)
+  |Budget Service (Background)|
+  :Cập nhật trạng thái Ngân sách thành 'An toàn';
+endif
+stop
+@enduml
+```
 
 ### 1.2 Existing Automation Systems
 
-List existing systems, databases, or legacy logic related to this process.
+Các hệ thống / database hiện có liên quan đến quy trình này trong hệ thống:
 
-| System Name | Type | Current Role | Interaction Method |
-|-------------|------|--------------|-------------------|
-|             |      |              |                   |
-
-> If none exist, state: *"None — the process is currently performed manually."*
+| System Name     | Type     | Current Role                                             | Interaction Method                         |
+| --------------- | -------- | -------------------------------------------------------- | ------------------------------------------ |
+| Identity DB     | Database | Quản lý thông tin định danh và Token đăng nhập. | Access qua Identity Service (MySQL).       |
+| Transaction DB  | Database | Lưu trữ danh mục (Category) và giao dịch chi tiêu. | Access qua Transaction Service (MySQL).    |
+| Budget DB       | Database | Lưu trữ thông tin ngân sách, hạn mức cảnh báo.  | Access qua Budget Service (MySQL).         |
+| Notification DB | Database | Lưu trữ các thông báo gửi đến user.              | Access qua Notification Service (MongoDB). |
 
 ### 1.3 Non-Functional Requirements
 
-Non-functional requirements serve as input in two places:
-- **2.7** — justifying Utility Service and Microservice Candidates
-- **`docs/architecture.md` Section 1** — justifying architectural pattern choices (e.g., high availability → Circuit Breaker, scalability → Database per Service)
+Các yêu cầu phi chức năng là cơ sở để xác định các ứng viên (Utility Service và Microservice Candidates).
 
-| Requirement    | Description |
-|----------------|-------------|
-| Performance    |             |
-| Security       |             |
-| Scalability    |             |
-| Availability   |             |
+| Requirement   | Description                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Performance   | Quá trình tính toán ngân sách và cảnh báo phải ở chế độ gần-thời-gian-thực (near real-time) sau khi lưu giao dịch. |
+| Configuration | Dữ liệu cấu trúc khác nhau (giao dịch, log cảnh báo) yêu cầu Database khác nhau (MySQL vs MongoDB).                        |
+| Consistency   | Tính nhất quán dữ liệu giữa Giao dịch tạo ra (Transaction) và tổng chi tiêu của Budget.                                   |
+| Availability  | Đảm bảo uptime cao. Nếu Budget / Notification bảo trì, User vẫn nên thêm được Giao dịch mới.                            |
 
 ---
 
-## Part 2 — REST/Microservices Modeling
+## 2. 🧩 Service-Oriented Analysis
 
 ### 2.1 Decompose Business Process & 2.2 Filter Unsuitable Actions
 
-Decompose the process from 1.1 into granular actions. Mark actions unsuitable for service encapsulation.
+Phân rã quy trình "Tạo giao dịch chi tiêu và kiểm tra cảnh báo ngân sách" ở mục 1.1 thành các hành động chi tiết.
 
-> 💡 **How to do it:** Walk through your process diagram step by step. For each step, write one or more actions the system needs to perform. Then ask: *"Can this action be encapsulated as a reusable service call?"* If it requires irreducible human judgment or is a one-time manual task, mark it ❌.
+| Step | Activity                                                       | Actor         | Suitable? |
+| ---- | -------------------------------------------------------------- | ------------- | --------- |
+| 1    | Mở form thêm chi tiêu                                       | Người dùng | ❌        |
+| 2    | Kiểm tra quyền truy cập (Token JWT)                         | Hệ thống    | ✅        |
+| 3    | Lấy danh sách danh mục (Categories)                         | Hệ thống    | ✅        |
+| 4    | Nhập thông tin & Submit số tiền                            | Người dùng | ❌        |
+| 5    | Lưu giao dịch thu/chi (Transaction)                          | Hệ thống    | ✅        |
+| 6    | Gửi Event báo hiệu có giao dịch mới (Produce message)    | Hệ thống    | ✅        |
+| 7    | Nhận Event giao dịch (Consume message)                       | Hệ thống    | ✅        |
+| 8    | Lấy thông tin hạn mức Ngân sách (Budget) tương ứng    | Hệ thống    | ✅        |
+| 9    | Tính toán % chi tiêu so với hạn mức                      | Hệ thống    | ✅        |
+| 10   | Kiểm tra ngưỡng báo động (VD vượt mức 80% hoặc 100%) | Hệ thống    | ✅        |
+| 11   | Lưu và tạo thông báo Alert                                | Hệ thống    | ✅        |
+| 12   | Hiển thị Alert cho User trên ứng dụng                     | Hệ thống    | ✅        |
+| 13   | Cập nhật số liệu biểu đồ Thống kê tổng hợp (Report) | Hệ thống    | ✅        |
 
-| # | Action | Actor | Description | Suitable? |
-|---|--------|-------|-------------|-----------|
-| *(e.g., 1)* | *(e.g., SubmitOrder)* | *(e.g., Customer)* | *(e.g., Customer submits order with items and delivery address)* | ✅ |
-| *(e.g., 2)* | *(e.g., Taste-test food)* | *(e.g., Chef)* | *(e.g., Chef manually approves dish quality)* | ❌ |
-|   |        |       |             | ✅ / ❌    |
-
-> ⚠️ **Common mistake:** Marking everything ✅ or ❌. A typical 10-step process has 1–3 unsuitable actions. If you have none, reconsider whether any step truly requires human judgment.
-
-> Actions marked ❌ are excluded from further steps. Document the reason in the Description column.
+> Actions marked ❌: manual-only, require human judgment, or cannot be encapsulated as a service.
 
 ### 2.3 Entity Service Candidates
 
-Identify business entities and group reusable (agnostic) actions into Entity Service Candidates.
+Xác định các thực thể và nhóm chúng lại thành các Entity Service Candidates.
 
-> 💡 **How to do it:** Look at the ✅ actions from 2.1–2.2. Ask: *"Which business entity does this action primarily read or modify?"* Actions that operate on the same entity are grouped together. Each group becomes an **Entity Service Candidate**.
->
-> An action is **agnostic** (entity-level) if it is potentially reusable across multiple business processes — e.g., "GetCustomer" could be called from order, support, and billing processes.
-
-| Entity | Service Candidate | Agnostic Actions |
-|--------|-------------------|------------------|
-| *(e.g., Order)* | *(e.g., order-service)* | *(e.g., CreateOrder, GetOrder, CancelOrder)* |
-| *(e.g., Customer)* | *(e.g., customer-service)* | *(e.g., GetCustomer, UpdateCustomerAddress)* |
-|        |                   |                  |
-
-> ⚠️ **Common mistake:** Putting all actions under one "business-service". If your Entity column has only one row, re-examine whether your actions actually span multiple entities.
+| Entity                 | Service Candidate    | Agnostic Actions                                 |
+| ---------------------- | -------------------- | ------------------------------------------------ |
+| User / Token           | Identity Service     | Xác thực người dùng, Cấp Token             |
+| Category / Transaction | Transaction Service  | Truy xuất, thêm, sửa giao dịch và danh mục |
+| Budget                 | Budget Service       | Truy xuất, thêm, sửa định mức ngân sách  |
+| Notification           | Notification Service | Gửi, Đọc thông báo cảnh báo               |
 
 ### 2.4 Task Service Candidate
 
-Group process-specific (non-agnostic) actions into a Task Service Candidate.
+Nhóm các nghiệp vụ xử lý luồng, không hoàn toàn mang tính tái sử dụng cao (non-agnostic), mà thiên về một quy trình nghiệp vụ tổng hợp, phối hợp từ nhiều service.
 
-> 💡 **How to do it:** From the ✅ actions in 2.1–2.2, find the ones that are **specific to this business process** and orchestrate multiple entities — they are not reusable on their own. These belong in a Task Service, which acts as the process orchestrator.
+| Non-agnostic Action                                                                                                                                                                                                                                              | Task Service Candidate                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 1. Nhận thông tin Giao dịch mới qua sự kiện`<br>` 2. Tính tổng chi đã thực hiện `<br>` 3. Lấy thông tin Ngân sách `<br>` 4. So sánh số tiền chi với Budget Alert Threshold `<br>` 5. Yêu cầu tạo Thông báo nều vượt ngưỡng | Budget Status Calculation (Có thể gắn trực tiếp trên Budget Service) |
+| Cập nhật, thống kê các đường biểu diễn dữ liệu chi tiêu hàng ngày                                                                                                                                                                                 | Report / Summary Controller (Report Service)                               |
 
-| Non-agnostic Action | Task Service Candidate |
-|---------------------|------------------------|
-| *(e.g., ProcessOrderCheckout)* | *(e.g., checkout-service)* |
-|                     |                        |
+### 2.5. Identify Resources
 
-> 💡 **Rule of thumb:** A Task Service typically calls two or more Entity Services in sequence to complete one business process step. If an action only touches one entity, it likely belongs in an Entity Service instead.
+Ánh xạ các thực thể/quy trình thành URI Resources theo tiêu chuẩn REST.
 
-### 2.5 Identify Resources
-
-Map entities/processes to REST URI Resources.
-
-> 💡 **How to do it:** For each Entity Service from 2.3, define the primary REST resource URI. Resources are plural nouns, not verbs. The URI represents a collection or a single item in that collection.
-
-| Entity / Process | Resource URI |
-|------------------|--------------|
-| *(e.g., Order)* | *(e.g., /orders, /orders/{id})* |
-| *(e.g., Customer)* | *(e.g., /customers, /customers/{id})* |
-|                  |              |
-
-> ⚠️ **Common mistake:** Using verbs in URIs (e.g., `/createOrder`). REST resources are nouns — the HTTP method (GET/POST/PUT/DELETE) expresses the action.
+| Entity / Process  | Resource URI             |
+| ----------------- | ------------------------ |
+| Auth / User       | `/auth/` , `/users/` |
+| Category          | `/categories/`         |
+| Transaction       | `/transactions/`       |
+| Budget            | `/budgets/`            |
+| Report            | `/reports/`            |
+| Notification      | `/notifications/`      |
+| AI (Smart helper) | `/ai/`                 |
 
 ### 2.6 Associate Capabilities with Resources and Methods
 
-> 💡 **How to do it:** For each service capability (action from 2.3–2.4), map it to a resource URI from 2.5 and the appropriate HTTP method. This table directly produces your API endpoint list for Part 3.
-
-| Service Candidate | Capability | Resource | HTTP Method |
-|-------------------|------------|----------|-------------|
-| *(e.g., order-service)* | *(e.g., CreateOrder)* | *(e.g., /orders)* | *(e.g., POST)* |
-| *(e.g., order-service)* | *(e.g., GetOrder)* | *(e.g., /orders/{id})* | *(e.g., GET)* |
-| *(e.g., order-service)* | *(e.g., CancelOrder)* | *(e.g., /orders/{id})* | *(e.g., DELETE)* |
-|                   |            |          |             |
-
-> ⚠️ **Check:** Every ✅ action from 2.1–2.2 should appear in this table as a Capability. If an action is missing, trace back to 2.3–2.5 and add it.
+| Service Candidate    | Capability                                           | Resource                        | HTTP Method |
+| -------------------- | ---------------------------------------------------- | ------------------------------- | ----------- |
+| Identity Service     | Đăng ký tài khoản mới                          | `/auth/register`              | POST        |
+| Identity Service     | Đăng nhập lấy Access Token & Refresh Token       | `/auth/login`                 | POST        |
+| Identity Service     | Làm mới Token                                      | `/auth/refresh`               | POST        |
+| Identity Service     | Lấy thông tin người dùng hiện tại             | `/auth/me`                    | GET         |
+| Identity Service     | Cập nhật profile (tên, avatar)                    | `/users/{id}`                 | PUT         |
+| Identity Service     | Đổi mật khẩu                                     | `/users/{id}/password`        | PUT         |
+| Transaction Service  | Lấy danh sách giao dịch (phân trang, filter)     | `/transactions`               | GET         |
+| Transaction Service  | Thêm giao dịch chi tiêu / thu nhập mới          | `/transactions`               | POST        |
+| Transaction Service  | Cập nhật giao dịch                                | `/transactions/{id}`          | PUT         |
+| Transaction Service  | Xóa giao dịch                                      | `/transactions/{id}`          | DELETE      |
+| Transaction Service  | Lấy tổng thu/chi/cân bằng (Balance)              | `/transactions/balance`       | GET         |
+| Transaction Service  | Lấy danh sách danh mục                            | `/categories`                 | GET         |
+| Transaction Service  | Thêm danh mục mới                                 | `/categories`                 | POST        |
+| Budget Service       | Lấy danh sách ngân sách của user                | `/budgets`                    | GET         |
+| Budget Service       | Thiết lập ngân sách mới (weekly/monthly/yearly) | `/budgets`                    | POST        |
+| Budget Service       | Cập nhật hạn mức ngân sách                     | `/budgets/{id}`               | PUT         |
+| Budget Service       | Xóa ngân sách                                     | `/budgets/{id}`               | DELETE      |
+| Budget Service       | Kiểm tra tình trạng % đã chi so với hạn mức  | `/budgets/status`             | GET         |
+| Report Service       | Báo cáo tổng quan thu chi theo tháng/năm        | `/reports/summary`            | GET         |
+| Report Service       | Thống kê chi tiêu theo danh mục                  | `/reports/by-category`        | GET         |
+| Report Service       | Báo cáo xu hướng theo tháng                     | `/reports/trends`             | GET         |
+| Report Service       | Thống kê hàng ngày                               | `/reports/daily`              | GET         |
+| Notification Service | Gửi cảnh báo (internal)                           | `/notifications/send`         | POST        |
+| Notification Service | Xem danh sách thông báo                           | `/notifications`              | GET         |
+| Notification Service | Lấy số lượng thông báo chưa đọc             | `/notifications/unread-count` | GET         |
+| Notification Service | Đánh dấu 1 thông báo đã đọc                 | `/notifications/read/{id}`    | PUT         |
+| Notification Service | Đánh dấu tất cả đã đọc                      | `/notifications/read-all`     | PUT         |
+| AI Service           | Phân loại tự động danh mục giao dịch          | `/ai/categorize`              | POST        |
+| AI Service           | Phân tích thói quen chi tiêu                     | `/ai/analyze`                 | POST        |
+| AI Service           | Dự báo chi tiêu tương lai                       | `/ai/predict`                 | POST        |
+| AI Service           | Trợ lý trò chuyện tài chính                    | `/ai/chat`                    | POST        |
 
 ### 2.7 Utility Service & Microservice Candidates
 
-Based on Non-Functional Requirements (1.3) and Processing Requirements, identify cross-cutting utility logic or logic requiring high autonomy/performance.
+Dựa trên Yêu cầu phi chức năng (1.3) và sự phân cụm, chúng ta định nghĩa các Microservice độc lập.
 
-> 💡 **How to do it:** Look at your NFRs from 1.3. Ask:
-> - *"Is there a concern (e.g., authentication, logging, notifications) that appears across multiple services?"* → **Utility Service**
-> - *"Is there a capability that must scale independently or tolerate failure in isolation?"* → **Microservice Candidate** (extract from Entity/Task service)
-
-| Candidate | Type (Utility / Microservice) | Justification (link to NFR or process requirement) |
-|-----------|-------------------------------|-----------------------------------------------------|
-| *(e.g., notification-service)* | *(e.g., Utility)* | *(e.g., NFR: multiple services need to send email/SMS notifications)* |
-| *(e.g., payment-service)* | *(e.g., Microservice)* | *(e.g., NFR: PCI-DSS compliance requires payment logic isolated from other services)* |
-|           |                               |                                                     |
+| Candidate           | Type (Utility / Microservice)  | Justification                                                                                                                                                   |
+| ------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity Service    | Utility                        | Chịu trách nhiệm quản lý User và xác thực JWT, tính sử dụng chung cao (cross-cutting) cho API Gateway.                                               |
+| Transaction Service | Microservice                   | Core nghiệp vụ xử lý dữ liệu chi tiêu. Số lượng Query cực lớn.                                                                                      |
+| Budget Service      | Microservice                   | Tính toán Logic nghiệp vụ, tách rời để có tính chịu lỗi cực cao, ngăn không cho việc Check Budget hỏng làm lỗi chức năng tạo Transaction. |
+| Report Service      | Microservice (Data Aggregator) | Tách rời tính toán thống kê (Báo cáo tổng), giảm tải cho Transaction DB.                                                                             |
+| AI Service          | Utility                        | Cung cấp giao tiếp Prompt OpenAI, có thể xem như tiện ích API cắm thêm không ảnh hưởng độ ổn định DB nội bộ.                                |
 
 ### 2.8 Service Composition Candidates
 
-Interaction diagram showing how Service Candidates collaborate to fulfill the business process.
+Biểu đồ tương tác giữa các service tham gia vào quy trình thêm chi tiêu, kiểm tra hạn mức và thông báo qua Kafka.
 
-> 💡 **How to do it:** Walk through the business process from 1.1 again. For each step, identify which service handles it and what inter-service calls are made. The Task Service (2.4) is typically the orchestrator in the center of the diagram.
+```plantuml
+@startuml
+title Sequence Diagram — Tạo giao dịch & Kiểm tra Ngân sách
 
-```mermaid
-sequenceDiagram
-    participant Client
-    participant TaskService
-    participant EntityServiceA
-    participant EntityServiceB
-    participant UtilityService
+actor "Người dùng" as User
+participant "Frontend\n(React)" as FE
+participant "API Gateway\n:8080" as GW
+participant "Identity Service\n(Node.js)" as Auth
+participant "Transaction Service\n(Node.js)" as Txn
+database "MySQL\n(transaction_db)" as TxnDB
+queue "Apache Kafka" as Kafka
+participant "Budget Service\n(Spring Boot)" as Budget
+database "MySQL\n(budget_db)" as BudgetDB
+participant "Notification Service\n(Node.js)" as Noti
+database "MongoDB\n(notification_db)" as NotiDB
 
-    Client->>TaskService: (fill in)
-    TaskService->>EntityServiceA: (fill in)
-    EntityServiceA-->>TaskService: (fill in)
-    TaskService->>EntityServiceB: (fill in)
-    EntityServiceB-->>TaskService: (fill in)
-    TaskService-->>Client: (fill in)
+== Phase 1: Đồng bộ — Tạo giao dịch ==
+
+User -> FE: Nhập thông tin chi tiêu\n(amount, category, date, note)
+FE -> GW: POST /api/transactions\n[Authorization: Bearer <JWT>]
+GW -> GW: Kiểm tra Bearer Token\n(middleware auth)
+GW -> Txn: Forward request (proxy)\n[Header x-user-id attached]
+Txn -> Txn: Validate body\n(amount > 0, category_id tồn tại)
+Txn -> TxnDB: INSERT INTO transactions
+TxnDB --> Txn: OK (row saved)
+Txn -> Kafka: publish("transaction.created",\n{userId, amount, category_id, type})
+Txn --> GW: 201 Created + Transaction JSON
+GW --> FE: 201 Created
+FE --> User: Hiển thị "Thêm giao dịch thành công"
+
+== Phase 2: Bất đồng bộ — Kiểm tra Ngân sách ==
+
+Kafka -> Budget: consume("transaction.created")
+Budget -> BudgetDB: SELECT * FROM budgets\nWHERE user_id = ? AND category_id = ?
+BudgetDB --> Budget: Budget config\n(amountLimit, alertThreshold, period)
+Budget -> Txn: GET /transactions/balance\n?user_id=...&category_id=...&start_date=...&end_date=...
+note right: Gọi REST đồng bộ\nđể lấy tổng chi chính xác
+Txn -> TxnDB: SUM(amount) WHERE type='expense'
+TxnDB --> Txn: totalSpent
+Txn --> Budget: {expense: totalSpent}
+Budget -> Budget: percentage = (totalSpent / amountLimit) * 100
+
+alt percentage >= alertThreshold (VD: 80%)
+    Budget -> Kafka: publish("budget.alert",\n{userId, budgetId, percentage, status})
+  
+    == Phase 3: Bất đồng bộ — Gửi thông báo ==
+    Kafka -> Noti: consume("budget.alert")
+    Noti -> Noti: Định dạng nội dung thông báo
+    Noti -> NotiDB: INSERT notification document
+    NotiDB --> Noti: OK
+else percentage < alertThreshold
+    Budget -> Budget: Log: trạng thái "An toàn"
+end
+
+@enduml
 ```
-
-> ⚠️ **Check:** Compare this diagram with your process diagram in 1.1. Every step in the business process should be handled by at least one service. If a step is not covered, you may be missing a service candidate.
 
 ---
 
 ## Part 3 — Service-Oriented Design
 
-> Part 3 is the **convergence point** — regardless of whether you used Step-by-Step Action or DDD in Part 2, the outputs here are the same: service contracts and service logic.
-
 ### 3.1 Uniform Contract Design
 
-Service Contract specification for each service. Full OpenAPI specs:
-- [`docs/api-specs/service-a.yaml`](api-specs/service-a.yaml)
-- [`docs/api-specs/service-b.yaml`](api-specs/service-b.yaml)
+File đặc tả OpenAPI sẽ nằm trong thư mục `docs/api-specs/`:
 
-> 💡 **Derive from 2.6:** Each row in the capability table (2.6) maps directly to one API endpoint here. The Service Candidate column tells you which service owns it.
+- `docs/api-specs/identity-service.yaml`
+- `docs/api-specs/transaction-service.yaml`
+- `docs/api-specs/budget-service.yaml`
+- `docs/api-specs/report-service.yaml`
+- `docs/api-specs/ai-service.yaml`
+- `docs/api-specs/notification-service.yaml`
 
-**Service A — *(service name)*:**
-
-| Endpoint | Method | Description | Request Body | Response Codes |
-|----------|--------|-------------|--------------|----------------|
-|          |        |             |              |                |
-
-**Service B — *(service name)*:**
-
-| Endpoint | Method | Description | Request Body | Response Codes |
-|----------|--------|-------------|--------------|----------------|
-|          |        |             |              |                |
-
-> 💡 **Then:** Update the corresponding OpenAPI YAML files in `docs/api-specs/` to match this table. The YAML is the authoritative contract — the table here is a summary.
+*(Xem chi tiết trong các file `.yaml` tại thư mục bài viết.)*
 
 ### 3.2 Service Logic Design
 
-Internal processing flow for each service.
+Luồng nghiệp vụ xử lý nội bộ của TẤT CẢ các Service tham gia vào hệ thống:
 
-> 💡 **How to do it:** For each service, pick its most important endpoint and draw the internal logic. Focus on: input validation → business rule checks → persistence/external calls → response.
+**1. Identity Service:**
 
-**Service A — *(service name)*:**
-
-```mermaid
-flowchart TD
-    A[Receive Request] --> B{Validate input?}
-    B -->|Valid| C{Business rule check?}
-    B -->|Invalid| D[Return 400 Bad Request]
-    C -->|Pass| E[(Persist / Call downstream)]
-    C -->|Fail| F[Return 409 / 422 Error]
-    E --> G[Return 200/201 Response]
+```plantuml
+@startuml
+start
+:Nhận Yêu cầu POST /auth/login;
+:Tìm kiếm Email trong Database MySQL;
+if (Tồn tại User?) then (Có)
+  :Kiểm tra mật khẩu (Bcrypt compare);
+  if (Mật khẩu trùng khớp?) then (Có)
+    :Tạo JWT Access Token & Refresh Token;
+    :Trả về 200 OK & Body có chứa Token;
+    stop
+  else (Không)
+  endif
+else (Không)
+endif
+:Trả về 401 Unauthorized;
+stop
+@enduml
 ```
 
-**Service B — *(service name)*:**
+**2. Transaction Service:**
 
-```mermaid
-flowchart TD
-    A[Receive Request] --> B{Validate input?}
-    B -->|Valid| C{Business rule check?}
-    B -->|Invalid| D[Return 400 Bad Request]
-    C -->|Pass| E[(Persist / Call downstream)]
-    C -->|Fail| F[Return 409 / 422 Error]
-    E --> G[Return 200/201 Response]
+```plantuml
+@startuml
+start
+:Nhận Yêu cầu POST /transactions (Kèm JWT);
+:Giải mã JWT lấy UserID;
+:Validate Body Dữ liệu (Amount, Category_ID...);
+if (Category hợp lệ không?) then (Không)
+  :Trả về 400 Bad Request;
+  stop
+else (Có)
+  :Lưu Object Transaction vào Database MySQL;
+  :Gọi Kafka Producer phát event 'transaction.created';
+  :Trả về Object Transaction JSON (201 Created);
+  stop
+endif
+@enduml
+```
+
+**3. Budget Service (Consumer Processing logic):**
+
+```plantuml
+@startuml
+start
+:Lắng nghe Topic Kafka (transaction.created);
+:Lọc Lấy category_id, amount, userid từ Payload;
+:Truy vấn thiết lập Ngân sách Budget từ MySQL cho user đó;
+if (Có Budget áp dụng cho category này?) then (Có)
+  :Gọi gộp API sang Transaction lấy Tổng chi tiêu hiện tại;
+  :Lấy Tổng chi = Tổng chi đang có + New Amount;
+  :Tính % = (Tổng chi / AmountLimit) * 100;
+  if (% >= Ngưỡng Alert ? VD: 80% hoặc 100%) then (Có)
+    :Tạo đối tượng Event Cảnh báo Ngân Sách;
+    :Gọi Kafka Publish "budget.alert" (Status: Warning / Exceeded);
+  else (Không)
+    :Ghi log Trạng thái "An toàn";
+  endif
+else (Không)
+endif
+stop
+@enduml
+```
+
+**4. Report Service:**
+
+```plantuml
+@startuml
+start
+:Nhận Yêu cầu GET /reports/summary;
+:Kiểm tra Access Token & User ID;
+:Gọi REST sang API của TransactionService\nđể lấy danh sách all giao dịch thô;
+if (Lấy dữ liệu thô thành công?) then (Có)
+  :Lặp qua toàn bộ Transaction (Java Streams);
+  :Nhóm theo Income/Expense;
+  :Nhóm theo Category_ID;
+  :Đóng gói Response Object chuẩn hóa;
+  :Trả về 200 OK & Dữ liệu mảng JSON cho Biểu đồ;
+  stop
+else (Không)
+  :Cả hệ thống trả về 500 Internal Error;
+  stop
+endif
+@enduml
+```
+
+**5. Notification Service:**
+
+```plantuml
+@startuml
+start
+:Lắng nghe Kafka Topic (budget.alert);
+:Lấy cấu trúc dữ liệu status, percentage từ Message Payload;
+:Định dạng text cho nội dung thông báo;
+:Lưu Notification Document vào Database MongoDB;
+if (Lưu thành công?) then (Có)
+  :Kích hoạt Update thông báo (có thể qua SSE/Websocket sau này);\nHiện tại, count_unread ++ ;
+  stop
+else (Không)
+  :Ghi Log báo Error & Đợi Retry;
+  stop
+endif
+@enduml
+```
+
+**6. AI Service:**
+
+```plantuml
+@startuml
+start
+:Nhận Yêu cầu POST /ai/categorize;
+:Lấy chuỗi 'transaction_description';
+:Xây dựng System Prompt (Kèm danh sách\ncác danh mục được hỗ trợ);
+:Gửi Request tới LLM (OpenRouter / OpenAI APIs);
+if (Nhận được phản hồi Data?) then (Có)
+  :Trích xuất ID Danh mục từ Text JSON trả về;
+  :Trả về 200 OK & ID Danh mục phù hợp nhất;
+  stop
+else (Không)
+  :Trả về 503 LLM Unavailable;
+  stop
+endif
+@enduml
 ```

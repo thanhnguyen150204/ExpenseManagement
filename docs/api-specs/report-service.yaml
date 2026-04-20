@@ -1,0 +1,74 @@
+# ============================================
+# Report Service — OpenAPI 3.0 Specification
+# ============================================
+openapi: 3.0.3
+info:
+  title: Report Service API
+  description: Tổng hợp dữ liệu báo cáo thống kê
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5004
+    description: Report Service (Trực tiếp)
+  - url: http://localhost:8080/api/reports
+    description: Qua Gateway
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: OK
+          
+  /reports/summary:
+    get:
+      summary: Báo cáo tổng quan thu chi (VD theo tháng/năm)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: month
+          schema:
+            type: integer
+        - in: query
+          name: year
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK
+
+  /reports/by-category:
+    get:
+      summary: Thống kê chi tiêu gom nhóm theo danh mục
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          
+  /reports/trends:
+    get:
+      summary: Báo cáo xu hướng (Đường đồ thị theo tháng)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          
+  /reports/daily:
+    get:
+      summary: Thống kê chi tiêu theo ngày trong một khoảng thời gian
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

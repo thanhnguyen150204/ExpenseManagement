@@ -85,7 +85,7 @@ const Sidebar = () => {
   return (
     <aside
       ref={sidebarRef}
-      className="relative flex flex-col h-full shrink-0 bg-white rounded-2xl shadow-sm"
+      className="relative flex flex-col h-full shrink-0 bg-white rounded-[20px] shadow-[0_2px_4px_rgba(0,0,0,0.04),_0_8px_28px_rgba(0,0,0,0.08)] border border-gray-100/60"
       style={{ width: `${width}px` }}
     >
       <div className="flex items-center gap-3 px-5 pt-5 pb-4">
@@ -106,7 +106,7 @@ const Sidebar = () => {
         </div>
       </div>
 
-      <div className="mx-4 border-t border-gray-100" />
+      <div className="mx-5 border-t border-gray-100/80" />
 
       <nav className="flex-1 px-3 py-4 overflow-y-auto overflow-x-hidden">
         <ul className="space-y-0.5">
@@ -115,10 +115,10 @@ const Sidebar = () => {
               <NavLink
                 to={item.path}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-xl text-[15px] font-semibold transition-all duration-200 whitespace-nowrap ${
+                  `flex items-center gap-3 px-3 py-2.5 rounded-[12px] text-[15px] font-semibold transition-all duration-150 whitespace-nowrap ${
                     isActive
-                      ? "bg-[#F5F5F5] text-[#3626f4]"
-                      : "text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+                      ? "bg-[#EEF2FF] text-[#4F6EF7]"
+                      : "text-gray-400 hover:bg-gray-50 hover:text-gray-600"
                   }`
                 }
               >
@@ -139,10 +139,10 @@ const Sidebar = () => {
                 <NavLink
                   to={item.path}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-[15px] font-semibold transition-all duration-200 whitespace-nowrap ${
+                    `flex items-center gap-3 px-3 py-2.5 rounded-[12px] text-[15px] font-semibold transition-all duration-150 whitespace-nowrap ${
                       isActive
-                        ? "bg-[#F5F5F5] text-[#3626f4]"
-                        : "text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+                        ? "bg-[#EEF2FF] text-[#4F6EF7]"
+                        : "text-gray-400 hover:bg-gray-50 hover:text-gray-600"
                     }`
                   }
                 >
@@ -155,9 +155,9 @@ const Sidebar = () => {
         </div>
       </nav>
 
-      <div className="px-3 py-3 mt-auto">
-        <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl">
-          <div className="w-8 h-8 rounded-full bg-[#3626f4] shrink-0 flex items-center justify-center text-white font-bold text-sm">
+      <div className="px-3 py-4 mt-auto border-t border-gray-100/80 mx-0">
+        <div className="flex items-center gap-3 px-3 py-2.5 rounded-[12px] bg-[#F8F9FA]">
+          <div className="w-8 h-8 rounded-full bg-[#4F6EF7] shadow-[0_2px_8px_rgba(79,110,247,0.35)] shrink-0 flex items-center justify-center text-white font-bold text-sm">
             {user?.name?.charAt(0)?.toUpperCase() || "U"}
           </div>
           <div className="flex-1 min-w-0">
@@ -186,7 +186,7 @@ const Sidebar = () => {
         <div
           className={`w-[3px] rounded-full transition-all duration-300 ease-in-out ${
             isResizing
-              ? "h-24 bg-[#3626f4]/50"
+              ? "h-24 bg-[#4F6EF7]/50"
               : "h-12 bg-gray-300 group-hover:h-24 group-hover:bg-gray-400"
           }`}
         />

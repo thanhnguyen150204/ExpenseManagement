@@ -1,47 +1,92 @@
 # Prompt: Scaffold a New Microservice
 
-Use this prompt to have an AI tool generate a complete microservice scaffold.
+Dùng prompt này để tạo một microservice mới hoàn chỉnh.
 
 ---
 
 ## Prompt
 
 ```
-Create a new microservice called [SERVICE_NAME] using [LANGUAGE] and [FRAMEWORK].
+Tạo microservice mới có tên [SERVICE_NAME] trong project Expense Management.
 
 Location: services/[SERVICE_NAME]/
+Stack: [LANGUAGE] + [FRAMEWORK]
+  Gợi ý:
+  - Node.js + Express (giống identity-service, transaction-service)
+  - Spring Boot 3 + Hibernate (giống budget-service)
 
-Requirements:
-1. Project structure following [FRAMEWORK] best practices
-2. Dockerfile with multi-stage build
-3. GET /health endpoint returning {"status": "ok"}
-4. Basic CRUD endpoints for [ENTITY_NAME]:
-   - GET /[ENTITY_PLURAL] — list all
-   - GET /[ENTITY_PLURAL]/:id — get by ID
-   - POST /[ENTITY_PLURAL] — create
-   - PUT /[ENTITY_PLURAL]/:id — update
-   - DELETE /[ENTITY_PLURAL]/:id — delete
-5. Database connection using environment variables (DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD)
-6. Input validation and error handling
-7. OpenAPI spec in docs/api-specs/[SERVICE_NAME].yaml
-8. Basic unit tests
-9. Update docker-compose.yml to include this service
-10. Service readme.md with setup instructions
+Database: [DB_TYPE]
+  - MySQL → thêm database mới vào scripts/init-mysql.sql
+  - MongoDB → dùng chung container mongodb
 
-The service should:
-- Listen on port 5000 inside the container
-- Use environment variables from .env
-- Be accessible via the API gateway
-- Follow RESTful conventions
+Entity chính: [ENTITY_NAME] (số nhiều: [ENTITY_PLURAL])
+
+Yêu cầu:
+1. Cấu trúc thư mục theo pattern của project:
+   src/
+     index.js (hoặc main/ cho Java)
+     routes/
+     controllers/
+     models/
+     middlewares/
+     utils/
+2. Dockerfile (dùng non-alpine image nếu Java — ARM64 compat)
+3. GET /health → {"status": "ok"}
+4. CRUD endpoints:
+   GET    /api/[ENTITY_PLURAL]          → list (có filter + pagination)
+   GET    /api/[ENTITY_PLURAL]/:id      → get by ID
+   POST   /api/[ENTITY_PLURAL]          → create
+   PUT    /api/[ENTITY_PLURAL]/:id      → update
+   DELETE /api/[ENTITY_PLURAL]/:id      → delete
+5. JWT auth middleware (copy pattern từ identity-service)
+6. Input validation + error handling
+7. Response format: { success: true, data: ... } (Node) | ResponseEntity (Java)
+8. OpenAPI spec: docs/api-specs/[SERVICE_NAME].yaml
+9. Thêm vào docker-compose.yml:
+   - Service config
+   - depends_on: [mysql/mongodb/kafka tùy cần]
+   - healthcheck
+10. Thêm gateway route trong gateway/src/config/routes.js
+11. readme.md với setup + API summary
+12. Unit tests cơ bản
+
+Service phải:
+- Listen port 5000 bên trong container
+- Dùng environment variables (không hardcode)
+- Giao tiếp với service khác qua Docker Compose service name
 ```
 
 ---
 
-## Example Usage
+## Pattern của project (Node.js)
 
-Replace placeholders:
-- `[SERVICE_NAME]` → `user-service`
-- `[LANGUAGE]` → `Python`
-- `[FRAMEWORK]` → `FastAPI`
-- `[ENTITY_NAME]` → `User`
-- `[ENTITY_PLURAL]` → `users`
+Xem mẫu: `services/transaction-service/src/` — đây là service Node.js chuẩn nhất.
+
+```
+index.js          → Express app setup, port 5000
+routes/           → Định nghĩa routes, gắn middleware
+controllers/      → Business logic
+models/           → Sequelize models (MySQL) hoặc Mongoose (MongoDB)
+middlewares/      → auth.js (verify JWT), validate.js
+utils/            → response.js { success(), error() }
+```
+
+## Env vars mẫu thêm vào docker-compose.yml
+
+```yaml
+[service-name]:
+  build: ./services/[service-name]
+  environment:
+    - DB_HOST=mysql
+    - DB_PORT=3306
+    - DB_NAME=[service]_db
+    - DB_USER=admin
+    - DB_PASS=changeme
+    - JWT_SECRET=${JWT_SECRET}
+    - KAFKA_BROKERS=kafka:9092
+  depends_on:
+    mysql:
+      condition: service_healthy
+  networks:
+    - app-network
+```

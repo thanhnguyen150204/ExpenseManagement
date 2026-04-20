@@ -30,6 +30,12 @@ const ROUTES = [
     public: false,
   },
   {
+    path: "/api/categories",
+    target: TRANSACTION_SERVICE_URL,
+    pathRewrite: { "^/api/categories": "/categories" },
+    public: false,
+  },
+  {
     path: "/api/budgets",
     target: BUDGET_SERVICE_URL,
     pathRewrite: { "^/api/budgets": "/budgets" },

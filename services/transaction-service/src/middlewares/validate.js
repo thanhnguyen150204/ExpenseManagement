@@ -9,6 +9,7 @@ function validate(schema) {
 
     if (validationError) {
       const messages = validationError.details.map((d) => d.message);
+      console.error("Validation Error:", messages);
       return error(res, messages.join("; "), 422);
     }
 

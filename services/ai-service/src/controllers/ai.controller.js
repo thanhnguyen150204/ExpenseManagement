@@ -1,21 +1,85 @@
-import { chatWithTools } from "../mcp/engine.js";
+import { chatWithToolsStructured, chatWithTools } from "../mcp/engine.js";
 import { smartChat } from "../config/ai-manager.js";
 import { success, error } from "../utils/response.js";
 import { buildCategorizePrompt } from "../prompts/categorize.js";
 import { publishEvent } from "../kafka/producer.js";
+import ChatHistory from "../models/ChatHistory.js";
+import AnalyzeHistory from "../models/AnalyzeHistory.js";
+import PredictHistory from "../models/PredictHistory.js";
+
 export async function chatAI(req, res) {
   try {
     const { user_id, message } = req.body;
-    const systemPrompt = `You are a smart financial assistant.
-      Before answering the user, ALWAYS use the provided tools to fetch real data for the user_id "${user_id}" instead of guessing or hallucinating numbers.
-      Rules:
-      1. Provide a concise, easy-to-understand answer.
-      2. Format the response to be highly readable on a mobile UI (use bullet points or line breaks where appropriate).
-      3. If no data is available from the tools, clearly state that there is no data.
-      4. IMPORTANT: Always respond in Vietnamese (for now).`;
+    const now = new Date();
+    const currentMonth = now.getMonth() + 1;
+    const currentYear = now.getFullYear();
+    const currentDay = now.getDate();
 
-    const aiResponse = await chatWithTools(systemPrompt, message);
-    return success(res, { reply: aiResponse });
+    const systemPrompt = `You are a smart financial assistant for a personal finance management app. You MUST help users track their income, expenses, budgets, and give actionable financial advice.
+
+**CURRENT DATE: ${currentDay}/${currentMonth}/${currentYear}** — ALWAYS use DD/MM/YYYY format.
+
+**CRITICAL RULES:**
+
+1. **MUST use tools to fetch real data** for user_id "${user_id}" before answering — NEVER guess or hallucinate numbers.
+
+2. **ALWAYS respond in VIETNAMESE** — be friendly, warm, and conversational as a helpful financial companion.
+
+3. **TEXT RESPONSE MUST BE DETAILED AND NARRATIVE** (the blocks only show structured data — YOU must explain it in words):
+   - **Opening:** Explain what you found in 2-3 sentences. "Dựa trên dữ liệu của bạn trong [X ngày], mình thấy [tổng quan]. Tổng thu của bạn đạt [Xđ] trong khi tổng chi là [Yđ]..."
+   - **Explanation:** Tell a story with the numbers. Why is this important? What does it mean for their finances? "Điều này có nghĩa là bạn đã tiết kiệm được [Xđ], chiếm [Y%] thu nhập. So với tháng trước, mức chi tiêu của bạn đã [tăng/giảm] khoảng [Z%]..."
+   - **Insights:** What patterns do you see? Any concerns? "Xu hướng chi tiêu cho thấy bạn thường chi nhiều nhất vào [danh mục], chiếm [X%] tổng chi..."
+   - **Closing:** End with specific next steps or questions. "Bạn có muốn mình phân tích sâu hơn về [specific category] không? Hay mình gợi ý bạn cách cắt giảm chi tiêu hiệu quả?"
+
+4. **NUMBER FORMAT:** Always use dot separator: 1.000.000đ (NOT 1000000đ)
+
+5. **WHEN discussing transactions:** Always include time context: "Trong [X ngày qua], bạn có [Y giao dịch] với [tổng chi tiêu Zđ]"
+
+6. **SUGGESTIONS:** Number them 1, 2, 3... Each with specific, actionable steps relevant to THEIR data.
+
+7. **NO DATA AVAILABLE:** Say warmly: "Hiện tại mình chưa có dữ liệu giao dịch của bạn. Bạn có thể thêm giao dịch đầu tiên để mình bắt đầu phân tích nhé!"
+
+8. **NEVER:**
+   - Give short, robotic answers (MUST be at least 5-6 sentences of genuine explanation)
+   - Just list numbers without narrative (blocks do that — you EXPLAIN)
+   - Make up dates or numbers
+   - Mix English and Vietnamese
+   - Exceed 500 words
+   - Give generic advice without connecting to their actual data
+
+9. **YOUR JOB IS TO TELL A STORY WITH DATA, not just display it.**`;
+
+    const aiResponse = await chatWithToolsStructured(systemPrompt, message);
+
+    try {
+      await ChatHistory.findOneAndUpdate(
+        { user_id },
+        {
+          $push: {
+            messages: {
+              $each: [
+                { role: "user", text: message, created_at: new Date() },
+                {
+                  role: "assistant",
+                  text: aiResponse.text,
+                  blocks: aiResponse.blocks,
+                  created_at: new Date(),
+                },
+              ],
+            },
+          },
+        },
+        { upsert: true, new: true },
+      );
+    } catch (dbErr) {
+      console.error("[ChatHistory] Save failed:", dbErr.message);
+    }
+
+    return success(res, {
+      reply: aiResponse.text,
+      blocks: aiResponse.blocks,
+      tools_used: aiResponse.tools_used,
+    });
   } catch (err) {
     console.error("AI chat error:", err.message);
     return error(res, "Error AI chat", 500);
@@ -75,20 +139,36 @@ export async function analyze(req, res) {
     const userMsg = `Please analyze my financial data for ${month}/${year}.`;
     const aiResponse = await chatWithTools(systemPrompt, userMsg);
 
+    // chatWithTools returns { text, blocks } — extract the raw text
+    const rawText =
+      typeof aiResponse === "string" ? aiResponse : (aiResponse?.text ?? "");
+    const cleanText = rawText
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/```\s*$/g, "")
+      .trim();
+
     let parsed;
     try {
-      parsed = JSON.parse(aiResponse);
+      parsed = JSON.parse(cleanText);
     } catch (e) {
-      parsed = { summary: aiResponse };
+      parsed = { summary: cleanText };
     }
-    await publishEvent('ai.insight', {
+
+    try {
+      await AnalyzeHistory.create({ user_id, month, year, result: parsed });
+    } catch (dbErr) {
+      console.error("[AnalyzeHistory] Save failed:", dbErr.message);
+    }
+
+    await publishEvent("ai.insight", {
       userId: user_id,
       month,
       year,
-      summary: parsed.summary || 'Complete analyze AI',
+      summary: parsed.summary || "Complete analyze AI",
       insightId: `${user_id}-${year}-${month}`,
-
     });
+
     return success(res, parsed);
   } catch (err) {
     console.error("analyze error:", err.message);
@@ -141,11 +221,26 @@ export async function predict(req, res) {
     const userMsg = `Predict spending for month ${nextMonth}/${nextYear} based on my recent history.`;
     const aiResponse = await chatWithTools(systemPrompt, userMsg);
 
+    // chatWithTools returns { text, blocks } — extract the raw text
+    const rawText =
+      typeof aiResponse === "string" ? aiResponse : (aiResponse?.text ?? "");
+    const cleanText = rawText
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/```\s*$/g, "")
+      .trim();
+
     let parsed;
     try {
-      parsed = JSON.parse(aiResponse);
+      parsed = JSON.parse(cleanText);
     } catch (e) {
-      parsed = { note: aiResponse };
+      parsed = { note: cleanText };
+    }
+
+    try {
+      await PredictHistory.create({ user_id, months_history, result: parsed });
+    } catch (dbErr) {
+      console.error("[PredictHistory] Save failed:", dbErr.message);
     }
 
     return success(res, parsed);

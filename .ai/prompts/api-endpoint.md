@@ -1,55 +1,83 @@
 # Prompt: Add a New API Endpoint
 
-Use this prompt to have an AI tool add a new endpoint to an existing service.
+Dùng prompt này để thêm endpoint mới vào một service có sẵn.
 
 ---
 
 ## Prompt
 
 ```
-Add a new API endpoint to [SERVICE_NAME]:
+Thêm API endpoint mới vào [SERVICE_NAME] trong project Expense Management.
 
-Method: [HTTP_METHOD]
-Path: [ENDPOINT_PATH]
-Description: [DESCRIPTION]
+Thông tin service:
+- Stack: [STACK]
+  - identity-service / transaction-service / ai-service / notification-service → Node.js + Express
+  - budget-service / report-service → Spring Boot 3 + Hibernate
+- Đọc file docs/api-specs/[SERVICE_NAME].yaml để hiểu API hiện tại
+- Đọc services/[SERVICE_NAME]/src/routes/ và controllers/ để theo đúng pattern
 
-Request body (if applicable):
+Endpoint cần thêm:
+  Method: [HTTP_METHOD]
+  Path:   [ENDPOINT_PATH]
+  Mô tả: [DESCRIPTION]
+  Auth:   [Cần JWT Bearer token / Không cần]
+
+Request body:
 [REQUEST_SCHEMA]
 
 Response:
-- Success: [SUCCESS_STATUS_CODE] with [RESPONSE_SCHEMA]
-- Error: [ERROR_STATUS_CODE] with {"error": "message"}
+  - 200/201: [RESPONSE_SCHEMA]
+  - 400: { "success": false, "error": "validation message" }
+  - 401: { "success": false, "error": "Unauthorized" }
+  - 404: { "success": false, "error": "Not found" }
+  - 500: { "success": false, "error": "Internal server error" }
 
-Requirements:
-1. Implement the endpoint handler in services/[SERVICE_NAME]/src/
-2. Add input validation
-3. Add error handling
-4. Update the OpenAPI spec in docs/api-specs/[SERVICE_NAME].yaml
-5. Add unit tests for the new endpoint
-6. Handle edge cases: [EDGE_CASES]
-
-The endpoint should follow existing patterns in the service.
+Yêu cầu:
+1. Thêm handler trong services/[SERVICE_NAME]/src/controllers/
+2. Thêm route trong services/[SERVICE_NAME]/src/routes/
+3. Thêm input validation (joi cho Node.js / @Valid cho Spring)
+4. Cập nhật OpenAPI spec: docs/api-specs/[SERVICE_NAME].yaml
+5. Thêm unit test cho endpoint mới
+6. Nếu cần Kafka event: publish qua services/[SERVICE_NAME]/src/kafka/producer.js
+7. Follow response format: { success: true, data: ... } (Node) hoặc ResponseEntity (Java)
 ```
 
 ---
 
-## Example
+## Ví dụ thực tế trong project
 
 ```
-Add a new API endpoint to service-a:
+Thêm endpoint vào transaction-service:
 
-Method: POST
-Path: /items/search
-Description: Search items by keyword with pagination
+Method: GET
+Path:   /api/transactions/balance
+Mô tả: Tính tổng income - expense của user trong khoảng thời gian
+Auth:   Cần JWT
 
-Request body:
+Query params:
+  user_id: string (required)
+  start_date: date string YYYY-MM-DD (optional)
+  end_date:   date string YYYY-MM-DD (optional)
+
+Response 200:
 {
-  "keyword": "string (required, min 1 char)",
-  "page": "integer (optional, default 1)",
-  "limit": "integer (optional, default 20, max 100)"
+  "success": true,
+  "data": {
+    "total_income": 26000000,
+    "total_expense": 12240000,
+    "balance": 13760000,
+    "currency": "VND"
+  }
 }
+```
 
-Response:
-- Success: 200 with { "items": [...], "total": 42, "page": 1, "limit": 20 }
-- Error: 400 with {"error": "keyword is required"}
+---
+
+## Gateway route (nếu cần thêm prefix mới)
+
+File: `gateway/src/config/routes.js`
+
+```js
+// Thêm route mapping mới
+{ path: '/api/[prefix]', target: 'http://[service-name]:5000' }
 ```

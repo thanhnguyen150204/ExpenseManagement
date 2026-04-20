@@ -1,7 +1,7 @@
 import Joi from "joi";
 
 const createTransactionSchema = Joi.object({
-  user_id: Joi.string().uuid().required(),
+  user_id: Joi.string().uuid().optional(),
   category_id: Joi.string().uuid().required(),
   type: Joi.string().valid("income", "expense").required(),
   amount: Joi.number().positive().precision(2).required(),

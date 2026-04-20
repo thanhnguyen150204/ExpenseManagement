@@ -1,84 +1,43 @@
 # System Architecture
 
-> This document is completed **after** the Analysis and Design phase.
-> Choose **one** analysis approach and complete it first:
-> - [Analysis and Design — Step-by-Step Action](analysis-and-design.md)
-> - [Analysis and Design — DDD](analysis-and-design-ddd.md)
->
-> Both approaches produce the same inputs for this document: **Service Candidates**, **Service Composition**, and **Non-Functional Requirements**.
+> This document is completed **after** [Analysis and Design](analysis-and-design.md).
+> Based on the Service Candidates and Non-Functional Requirements identified there, select appropriate architecture patterns and design the deployment architecture.
 
 **References:**
-1. *Service-Oriented Architecture: Analysis and Design for Services and Microservices* — Thomas Erl (2nd Edition)
-2. *Microservices Patterns: With Examples in Java* — Chris Richardson
-3. *Bài tập — Phát triển phần mềm hướng dịch vụ* — Hung Dang (available in Vietnamese)
 
----
-
-### How this document connects to Analysis & Design
-
-```
-┌─────────────────────────────────────────────────────┐
-│         Analysis & Design (choose one)              │
-│                                                     │
-│  Step-by-Step Action        DDD                     │
-│  Part 1: Analysis Prep     Part 1: Domain Discovery │
-│  Part 2: Decompose →       Part 2: Strategic DDD →  │
-│    Service Candidates        Bounded Contexts       │
-│  Part 3: Service Design    Part 3: Service Design   │
-│    (contract + logic)        (contract + logic)     │
-└────────────────┬────────────────────────────────────┘
-                 │ inputs: service list, NFRs,
-                 │         service contracts (API specs)
-                 ▼
-┌─────────────────────────────────────────────────────┐
-│         Architecture (this document)                │
-│                                                     │
-│  1. Pattern Selection                               │
-│  2. System Components (tech stack, ports)           │
-│  3. Communication Matrix                            │
-│  4. Architecture Diagram                            │
-│  5. Deployment                                      │
-└─────────────────────────────────────────────────────┘
-```
-
-> 💡 **What you need before starting:** your completed service list from Part 2 (service candidates and their responsibilities) and your service contracts from Part 3 (API endpoints). This document turns those logical designs into a concrete, deployable system architecture.
+1. _Service-Oriented Architecture: Analysis and Design for Services and Microservices_ — Thomas Erl (2nd Edition)
+2. _Microservices Patterns: With Examples in Java_ — Chris Richardson
+3. _Bài tập — Phát triển phần mềm hướng dịch vụ_ — Hung Dang 
 
 ---
 
 ## 1. Pattern Selection
 
-> **How to fill in this table:** Pattern choices must be traceable back to your analysis. Use the following inputs:
-> - **NFRs (Part 1.3)** of your analysis document — e.g., "High Availability" → Circuit Breaker; "Independent Scalability" → Database per Service
-> - **Service composition (Step-by-Step 2.8 or DDD 2.6–2.7)** — e.g., a long-running cross-service transaction → Saga; loose coupling between contexts → Event-driven
-> - **Communication style from Part 3** — e.g., async notification requirements → Message Queue; read/write performance separation → CQRS
->
-> Leave "Derived from" blank only if the pattern is selected for a reason not covered in the analysis (explain in Justification).
+Select patterns based on business/technical justifications from your analysis.
 
-| Pattern | Selected? | Derived from (Analysis Step) | Business/Technical Justification |
-|---------|-----------|------------------------------|----------------------------------|
-| API Gateway | | | |
-| Database per Service | | | |
-| Shared Database | | | |
-| Saga | | | |
-| Event-driven / Message Queue | | | |
-| CQRS | | | |
-| Circuit Breaker | | | |
-| Service Registry / Discovery | | | |
-| Other: ___ | | | |
-
-> Reference: *Microservices Patterns* — Chris Richardson, chapters on decomposition, data management, and communication patterns.
+| Pattern                      | Selected? | Business/Technical Justification                                                                                                                                                                  |
+| ---------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API Gateway                  | Yes       | Cung cấp single entry point cho toàn hệ thống, tập trung xử lý bảo mật (Validate Access Token), routing đến các backend service như Identity, Transaction, Budget... và bảo mật các service nội bộ khỏi Internet.                                                                  |
+| Database per Service         | Yes       | Mỗi service nghiệp vụ (Identity, Transaction, Budget, Notification) sở hữu database riêng của nó (MySQL đối với hệ lưu trữ cấu trúc quan hệ, và MongoDB với ghi log NoSQL), đảm bảo tính cô lập dữ liệu.                                                                                          |
+| Event-driven / Message Queue | Yes       | Giao tiếp bất đồng bộ thông qua **Apache Kafka**. Khi TransactionService có giao dịch được thêm mới, nó phát ra event. BudgetService lắng nghe event để xử lý kiểm tra ngân sách. NotificationService lắng nghe để bắn thông báo.                                                              |
+| Shared Database (Anti-Pattern)| No       | Tránh liên kết rủi ro, tuy nhiên với Report Service, để thuận tiện hiện tại nó lấy dữ liệu tổng hợp bằng cách gọi nội bộ tới API của TransactionService.                                                                                                                        |
 
 ---
 
 ## 2. System Components
 
-| Component     | Responsibility | Tech Stack      | Port  |
-|---------------|----------------|-----------------|-------|
-| **Frontend**  |                | *(your choice)* | 3000  |
-| **Gateway**   |                | *(your choice)* | 8080  |
-| **Service A** |                | *(your choice)* | 5001  |
-| **Service B** |                | *(your choice)* | 5002  |
-| **Database**  |                | *(your choice)* | 5432  |
+| Component                | Responsibility                                                      | Tech Stack                              | Port |
+| ------------------------ | ------------------------------------------------------------------- | --------------------------------------- | ---- |
+| **Frontend**             | Giao diện tương tác với người dùng cá nhân (React) | Vite + React                           | 5173 |
+| **Gateway**              | Single entry point — Nhận yêu cầu, kiểm tra (middleware auth) và định tuyến | Node.js, Express, `http-proxy-middleware` | 8080 |
+| **Identity Service**     | Đăng ký, Đăng nhập, Quản lý tài khoản, Tạo và Cấp Token JWT | Node.js, Express, MySQL                 | 5001 |
+| **Transaction Service**  | Quản lý giao dịch thu/chi, phân loại danh mục, gửi Kafka Event `transaction.created` | Node.js, Express, Sequelize, MySQL, Kafka | 5002 |
+| **Budget Service**       | Thiết lập ngân sách, nhận event Kafka để kiểm tra mức chi so với ngân sách, gửi event cảnh báo `budget.alert` | Java, Spring Boot, MySQL, Kafka | 5003 |
+| **Report Service**       | Phân tích dữ liệu, tổng hợp báo cáo và đường xu hướng chi tiêu | Java, Spring Boot                 | 5004 |
+| **AI Service**           | Tích hợp LLM (OpenAI) cho phép chat và dự đoán, phân tích tự động. | Node.js, Express                 | 5005 |
+| **Notification Service** | Consume event `budget.alert` và lưu thông báo cảnh báo cho người dùng | Node.js, Express, MongoDB, Kafka       | 5006 |
+| **Kafka & Zookeeper**    | Hệ thống Message Broker chuyên biệt cho luồng trao đổi dữ liệu Pub/Sub theo sự kiện | Confluent Kafka Platform | 9092, 29092 |
+| **MySQL / MongoDB**      | Các Database lưu trữ tương ứng với các Service yêu cầu | MySQL 8.0, MongoDB 7 | 3306, 27017 |
 
 ---
 
@@ -86,142 +45,107 @@
 
 ### Inter-service Communication Matrix
 
-> **How to fill in this table:**
->
-> Each cell describes **how** the row component talks to the column component. Use one of the values below — choose based on your Pattern Selection (Section 1) and your service contracts (`docs/api-specs/`):
->
-> | Value | Meaning | When to use |
-> |-------|---------|-------------|
-> | `REST` | Synchronous HTTP/JSON call | Default for Gateway → Service, Frontend → Gateway |
-> | `gRPC` | Synchronous binary RPC (Protocol Buffers) | Service-to-service calls where performance matters; requires `x-grpc` filled in `service-*.yaml` |
-> | `async/event` | Fire-and-forget via message broker (Kafka, RabbitMQ) | Cross-context notifications; requires `x-async-events` filled in `service-*.yaml` and Message Broker in diagram |
-> | `TCP` | Direct database protocol | Service → its own database only (never cross-service DB access) |
-> | `—` | No direct communication | Leave as `—`, do not leave blank |
->
-> **Rules:**
-> - A service should **only** connect to its **own** database (Database per Service pattern). If Service A and Service B share one database, mark it as `Shared DB` and justify in Section 1.
-> - Frontend should **never** call a service directly — all traffic goes through the Gateway.
-> - If two services need to exchange data, choose either `gRPC` (synchronous) or `async/event` (asynchronous) — not a direct database read across services.
->
-> **Example (food delivery domain):**
->
-> | From → To     | Order Service | Payment Service | Gateway | DB-Orders | DB-Payments |
-> |---------------|---------------|-----------------|---------|-----------|-------------|
-> | **Frontend**  | —             | —               | REST    | —         | — |
-> | **Gateway**   | REST          | REST            | —       | —         | — |
-> | **Order Svc** | —             | async/event     | —       | TCP       | — |
-> | **Payment Svc**| async/event  | —               | —       | —         | TCP |
+| From -> To | Gateway | Identity Service | Transaction Service | Budget Service | Report Service | Notification Service | AI Service |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Frontend** | HTTP/REST | - | - | - | - | - | - |
+| **Gateway** | - | HTTP/REST<br>*(Forward /auth)* | HTTP/REST<br>*(Forward /transactions)* | HTTP/REST<br>*(Forward /budgets)* | HTTP/REST<br>*(Forward /reports)* | HTTP/REST<br>*(Forward /notifications)* | HTTP/REST<br>*(Forward /ai)* |
+| **Transaction Service** | - | - | - | Async Event<br>*(Kafka: transaction.created)* | - | - | - |
+| **Budget Service** | - | - | HTTP/REST<br>*(Gọi REST lấy tổng chi)* | - | - | Async Event<br>*(Kafka: budget.alert)* | - |
+| **Report Service** | - | - | HTTP/REST<br>*(Gọi REST lấy list tx)* | - | - | - | - |
 
-### Your Communication Matrix
-
-> Replace the column/row headers with your actual service names from Section 2.
-
-| From → To     | Service A | Service B | Gateway | Database |
-|---------------|-----------|-----------|---------|----------|
-| **Frontend**  |           |           |         |          |
-| **Gateway**   |           |           |         |          |
-| **Service A** |           |           |         |          |
-| **Service B** |           |           |         |          |
+*(Một vài service có dùng REST để fetch dữ liệu từ service khác, tuy nhiên luồng sinh/kiểm tra quan trọng thì dùng Async Event)*
 
 ---
 
 ## 4. Architecture Diagram
 
-> These diagrams represent the **full deployment view** — showing every runtime component as it actually runs in production/Docker Compose. This is the completed picture that corresponds to the logical service map you drew in your analysis (Context Map in DDD 2.6, or Service Composition in Step-by-Step 2.8).
->
-> Update the diagrams below to match your actual components. Remove any components you are not using (e.g., remove the Message Broker block if you chose synchronous-only communication).
+Mã sơ đồ kiến trúc (PlantUML) cho hệ thống Quản lý Tài chính / Thiết lập Ngân Sách:
 
-### 4.1 System Context (C4 Level 1)
+```plantuml
+@startuml
+skinparam componentStyle rectangle
+skinparam linetype ortho
 
-Who uses the system and what external systems does it interact with?
+title Architecture Diagram — Personal Finance Management System
 
-```mermaid
-C4Context
-    title System Context — [Your System Name]
+actor "Người dùng" as User
 
-    Person(user, "End User", "Uses the system via a web browser or mobile app")
-    Person(admin, "Administrator", "Manages system configuration and monitors health")
+package "Frontend Container" {
+    [React Web App\n(Vite :5173)] as WebApp
+}
 
-    System(system, "[Your System Name]", "Automates [your business process]")
+package "API Gateway" {
+    [Gateway\n(Express :8080)] as Gateway
+}
 
-    System_Ext(extPayment, "Payment Gateway", "Processes payments (e.g., Stripe, VNPay)")
-    System_Ext(extEmail, "Email / SMS Provider", "Sends notifications (e.g., SendGrid, Twilio)")
+package "Backend Microservices (Docker Compose)" {
 
-    Rel(user, system, "Uses", "HTTPS")
-    Rel(admin, system, "Monitors / configures", "HTTPS")
-    Rel(system, extPayment, "Processes payment via", "HTTPS/REST")
-    Rel(system, extEmail, "Sends notifications via", "HTTPS/REST")
-```
-
-> 💡 Remove or replace `extPayment` and `extEmail` with your actual external systems. If there are none, remove those lines.
-
-### 4.2 Container Diagram (C4 Level 2) — Full Deployment View
-
-All runtime containers and how they communicate. This is the **primary architecture diagram**.
-
-```mermaid
-C4Container
-    title Container Diagram — [Your System Name]
-
-    Person(user, "End User")
-
-    Container_Boundary(sys, "Your System") {
-        Container(fe, "Frontend", "React / Vue / plain HTML", "Serves the UI. Port 3000")
-        Container(gw, "API Gateway", "Nginx / Node / Traefik", "Single entry point — routes requests, handles auth. Port 8080")
-
-        Container(sa, "Service A", "Python / Node / Java / ...", "Handles [Bounded Context A / Entity A]. Port 5001")
-        Container(sb, "Service B", "Python / Node / Java / ...", "Handles [Bounded Context B / Entity B]. Port 5002")
-
-        ContainerDb(dba, "Database A", "PostgreSQL / MongoDB / ...", "Stores data for Service A. Port 5432")
-        ContainerDb(dbb, "Database B", "PostgreSQL / MongoDB / ...", "Stores data for Service B. Port 5433")
-
-        %% Uncomment if you are using a Service Registry:
-        %% Container(registry, "Service Registry", "Consul / Eureka", "Service discovery and health tracking. Port 8500")
-
-        %% Uncomment if you are using a Message Broker:
-        %% Container(broker, "Message Broker", "Kafka / RabbitMQ", "Async event bus between services. Port 9092")
+    package "Identity Service (Node.js :5001)" {
+        [Auth & User\nController] as Identity
+        database "MySQL\nidentity_db" as DBIdentity
+        Identity --> DBIdentity
     }
 
-    Rel(user, fe, "Uses", "HTTPS")
-    Rel(fe, gw, "API calls", "HTTP/REST")
-    Rel(gw, sa, "Routes to", "HTTP/REST")
-    Rel(gw, sb, "Routes to", "HTTP/REST")
-    Rel(sa, dba, "Reads/Writes", "TCP")
-    Rel(sb, dbb, "Reads/Writes", "TCP")
+    package "Transaction Service (Node.js :5002)" {
+        [Transaction &\nCategory Controller] as Transaction
+        database "MySQL\ntransaction_db" as DBTransaction
+        Transaction --> DBTransaction
+    }
 
-    %% Uncomment and adjust for async communication:
-    %% Rel(sa, broker, "Publishes events", "TCP")
-    %% Rel(broker, sb, "Delivers events", "TCP")
+    package "Budget Service (Spring Boot :5003)" {
+        [Budget Controller\n+ Kafka Consumer] as Budget
+        database "MySQL\nbudget_db" as DBBudget
+        Budget --> DBBudget
+    }
 
-    %% Uncomment for gRPC inter-service:
-    %% Rel(sa, sb, "Calls", "gRPC")
+    package "Report Service (Spring Boot :5004)" {
+        [Report Controller\n(Data Aggregator)] as Report
+        note bottom of Report : Không có DB riêng\nLấy dữ liệu từ Transaction
+    }
+
+    package "AI Service (Node.js :5005)" {
+        [AI Controller\n(LLM Integration)] as AI
+    }
+
+    package "Notification Service (Node.js :5006)" {
+        [Notification Controller\n+ Kafka Consumer] as Noti
+        database "MongoDB\nnotification_db" as DBNoti
+        Noti --> DBNoti
+    }
+
+    queue "Apache Kafka\n(Confluent :9092)" as Kafka
+}
+
+' ===== User -> Frontend -> Gateway =====
+User --> WebApp : Tương tác giao diện
+WebApp --> Gateway : HTTP/REST JSON
+
+' ===== Gateway -> Services (Synchronous REST Proxy) =====
+Gateway --> Identity : /api/auth, /api/users
+Gateway --> Transaction : /api/transactions, /api/categories
+Gateway --> Budget : /api/budgets
+Gateway --> Report : /api/reports
+Gateway --> Noti : /api/notifications
+Gateway --> AI : /api/ai
+
+' ===== Kafka Event Flow (Asynchronous) =====
+Transaction ..> Kafka : **Produce**\ntransaction.created
+Kafka ..> Budget : **Consume**\ntransaction.created
+Budget ..> Kafka : **Produce**\nbudget.alert
+Kafka ..> Noti : **Consume**\nbudget.alert
+
+' ===== Internal REST (Synchronous Service-to-Service) =====
+Budget -[#blue]-> Transaction : REST: GET /transactions/balance\n(Lấy tổng chi tiêu)
+Report -[#blue]-> Transaction : REST: GET /transactions\n(Lấy danh sách giao dịch thô)
+AI -[#blue]-> Transaction : REST: GET /transactions\n(Lấy data cho phân tích)
+
+@enduml
 ```
-
-> 💡 **How to adapt this diagram:**
-> - Replace placeholder names with your actual service names from your analysis.
-> - Uncomment the Message Broker block if you selected Event-driven pattern in Section 1.
-> - Uncomment the Service Registry block if you selected Service Registry/Discovery in Section 1.
-> - Change `HTTP/REST` to `gRPC` on any inter-service edge where you use gRPC (see `docs/api-specs/grpc-spec-guide.md`).
-> - Add more `Container` or `ContainerDb` blocks for additional services or databases.
 
 ---
 
 ## 5. Deployment
 
-- All services containerized with Docker
-- Orchestrated via Docker Compose
-- Single command: `docker compose up --build`
-
-> 💡 **Service communication inside Docker Compose:** Use Docker Compose service names as hostnames (e.g., `http://service-a:5001`), not `localhost`. The Gateway handles all inbound external traffic on port 8080.
-
----
-
-## API Specification Formats
-
-Depending on your communication style, use the appropriate specification format:
-
-| Communication Style | Format | Location |
-|---------------------|--------|----------|
-| Synchronous REST (HTTP) | OpenAPI 3.0 YAML | `docs/api-specs/service-*.yaml` |
-| gRPC (binary, high-performance sync) | Protocol Buffers `.proto` | See [`docs/api-specs/grpc-spec-guide.md`](api-specs/grpc-spec-guide.md) |
-| Async / Message Broker (Kafka, RabbitMQ) | AsyncAPI 2.x YAML | See [`docs/api-specs/async-spec-guide.md`](api-specs/async-spec-guide.md) |
+- Tất cả các dịch vụ (Kể cả Web, Gateway, Services và Database, Kafka) đều được **containerized** với Docker.
+- Orchestration thông qua tệp `docker-compose.yml`.
+- System khởi chạy qua duy nhất 1 lệnh: `docker compose up --build`. Mạng nội bộ cho hệ thống tên là `app-network`.

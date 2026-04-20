@@ -1,0 +1,289 @@
+# ============================================
+# AI Service — OpenAPI 3.0 Specification
+# ============================================
+openapi: 3.0.3
+info:
+  title: AI Service API
+  description: Tích hợp với LLM (OpenAI / OpenRouter) để phân tích, phân loại, dự báo và trò chuyện về tài chính cá nhân
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5005
+    description: AI Service (Trực tiếp)
+  - url: http://localhost:8080/api/ai
+    description: Qua Gateway
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      tags: [Health]
+      responses:
+        '200':
+          description: Service đang hoạt động
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /api/ai/categorize:
+    post:
+      summary: Dự đoán category dựa trên mô tả giao dịch
+      tags: [AI]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [description]
+              properties:
+                description:
+                  type: string
+                  minLength: 2
+                  maxLength: 500
+                  example: Grab đi làm sáng nay
+      responses:
+        '200':
+          description: Category được gợi ý
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              example:
+                success: true
+                data:
+                  suggested_category: transport
+                  display_category: Di chuyển
+                  confidence: 0.92
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/ai/analyze:
+    post:
+      summary: Phân tích thói quen chi tiêu theo tháng
+      tags: [AI]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, month, year]
+              properties:
+                user_id:
+                  type: string
+                  format: uuid
+                  example: 123e4567-e89b-12d3-a456-426614174000
+                month:
+                  type: integer
+                  minimum: 1
+                  maximum: 12
+                  example: 4
+                year:
+                  type: integer
+                  minimum: 2020
+                  maximum: 2030
+                  example: 2026
+      responses:
+        '200':
+          description: Kết quả phân tích thói quen chi tiêu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              example:
+                success: true
+                data:
+                  summary: Tháng này bạn chi tiêu nhiều hơn tháng trước 15%
+                  highlights:
+                    - Chi ăn uống tăng mạnh
+                    - Thu nhập ổn định
+                  suggestions:
+                    - Hạn chế ăn ngoài
+                    - Tăng tiết kiệm
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/ai/predict:
+    post:
+      summary: Dự báo chi tiêu tháng tới dựa trên lịch sử
+      tags: [AI]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id:
+                  type: string
+                  format: uuid
+                  example: 123e4567-e89b-12d3-a456-426614174000
+                months_history:
+                  type: integer
+                  minimum: 1
+                  maximum: 12
+                  default: 3
+                  description: Số tháng lịch sử dùng để dự báo
+      responses:
+        '200':
+          description: Kết quả dự báo chi tiêu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              example:
+                success: true
+                data:
+                  predicted_expense: 5000000
+                  predicted_income: 12000000
+                  by_category:
+                    - category: food
+                      predicted: 2000000
+                    - category: transport
+                      predicted: 500000
+                  note: Dự báo dựa trên 3 tháng gần nhất
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/ai/chat:
+    post:
+      summary: Trợ lý trò chuyện thông minh về tài chính cá nhân
+      tags: [AI]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, message]
+              properties:
+                user_id:
+                  type: string
+                  format: uuid
+                  example: 123e4567-e89b-12d3-a456-426614174000
+                message:
+                  type: string
+                  minLength: 2
+                  maxLength: 1000
+                  example: Tháng này tôi chi tiêu có hợp lý không?
+      responses:
+        '200':
+          description: Câu trả lời từ trợ lý AI
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              example:
+                success: true
+                data:
+                  reply: Tháng này bạn chi tiêu tổng 4.5 triệu, trong ngưỡng bình thường.
+                  blocks: []
+                  tools_used: [get_transactions]
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/ai/history/chat:
+    get:
+      summary: Lấy lịch sử chat của user
+      tags: [History]
+      parameters:
+        - $ref: '#/components/parameters/UserIdQuery'
+      responses:
+        '200':
+          description: Lịch sử chat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              example:
+                success: true
+                data:
+                  messages:
+                    - role: user
+                      text: Tháng này tôi chi bao nhiêu?
+                      blocks: []
+                      created_at: '2026-04-20T08:00:00Z'
+                    - role: assistant
+                      text: Bạn chi 4.5 triệu tháng này.
+                      blocks: []
+                      created_at: '2026-04-20T08:00:01Z'
+    delete:
+      summary: Xóa toàn bộ lịch sử chat của user
+      tags: [History]
+      parameters:
+        - $ref: '#/components/parameters/UserIdQuery'
+      responses:
+        '200':
+          description: Đã xóa lịch sử chat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              example:
+                success: true
+                data:
+                  message: Chat history cleared
+
+components:
+  parameters:
+    UserIdQuery:
+      name: user_id
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: UUID của user
+
+  schemas:
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+
+  responses:
+    ValidationError:
+      description: Dữ liệu đầu vào không hợp lệ
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              message:
+                type: string
+                example: "description is required"
+    InternalError:
+      description: Lỗi server nội bộ
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              message:
+                type: string
+                example: Internal server error

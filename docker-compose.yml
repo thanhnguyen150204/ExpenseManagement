@@ -124,9 +124,13 @@ services:
     environment:
       - PORT=5005
       - TRANSACTION_SERVICE_URL=http://transaction-service:5000
+      - BUDGET_SERVICE_URL=http://budget-service:5000
+      - MONGO_URI=mongodb://mongodb:27017/ai_history_db
       - KAFKA_BROKER=kafka:29092
     depends_on:
       - transaction-service
+      - budget-service
+      - mongodb
       - kafka
     networks:
       - app-network

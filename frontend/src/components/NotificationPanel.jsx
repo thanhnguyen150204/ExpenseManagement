@@ -140,7 +140,7 @@ const NotificationPanel = () => {
       {isOpen && (
         <div
           ref={panelRef}
-          className="absolute right-0 top-[calc(100%+20px)] w-[380px] bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 overflow-hidden"
+          className="absolute right-0 top-[calc(100%+12px)] w-[380px] bg-white rounded-[20px] shadow-[0_8px_32px_rgba(0,0,0,0.10)] border border-gray-100/80 z-50 overflow-hidden"
           style={{ animation: "fadeSlideDown 0.2s ease-out" }}
         >
           <div className="flex items-center justify-between px-5 pt-4 pb-2">
@@ -148,7 +148,7 @@ const NotificationPanel = () => {
             {unreadCount > 0 && (
               <button
                 onClick={handleMarkAllAsRead}
-                className="text-[12px] font-semibold text-[#3626f4] hover:text-[#2a1dc0] transition-colors cursor-pointer"
+                className="text-[12px] font-semibold text-[#4F6EF7] hover:text-[#3d5ce5] transition-colors cursor-pointer"
               >
                 Đọc tất cả
               </button>
@@ -160,7 +160,7 @@ const NotificationPanel = () => {
               onClick={() => setActiveTab("all")}
               className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition-colors ${
                 activeTab === "all"
-                  ? "bg-[#EBE9FE] text-[#3626f4]"
+                  ? "bg-[#E5EAFF] text-[#4F6EF7]"
                   : "text-gray-500 hover:bg-gray-100"
               }`}
             >
@@ -170,7 +170,7 @@ const NotificationPanel = () => {
               onClick={() => setActiveTab("unread")}
               className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition-colors ${
                 activeTab === "unread"
-                  ? "bg-[#EBE9FE] text-[#3626f4]"
+                  ? "bg-[#E5EAFF] text-[#4F6EF7]"
                   : "text-gray-500 hover:bg-gray-100"
               }`}
             >
@@ -181,7 +181,7 @@ const NotificationPanel = () => {
           <div className="max-h-[560px] overflow-y-auto">
             {loading ? (
               <div className="px-5 py-8 text-center text-gray-400 text-sm">
-                <svg className="animate-spin w-6 h-6 mx-auto mb-2 text-[#3626f4]" viewBox="0 0 24 24" fill="none">
+                <svg className="animate-spin w-6 h-6 mx-auto mb-2 text-[#4F6EF7]" viewBox="0 0 24 24" fill="none">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
                 </svg>
@@ -197,7 +197,7 @@ const NotificationPanel = () => {
                   key={notif._id}
                   onClick={() => !notif.is_read && handleMarkAsRead(notif._id)}
                   className={`flex items-start gap-3 px-5 py-3 hover:bg-gray-50 cursor-pointer transition-colors ${
-                    !notif.is_read ? "bg-[#FAFAFF]" : ""
+                    !notif.is_read ? "bg-[#F8F9FF]" : ""
                   }`}
                 >
                   <div className="w-10 h-10 rounded-full bg-gray-100 shrink-0 flex items-center justify-center text-xl">
@@ -211,7 +211,7 @@ const NotificationPanel = () => {
                     <span
                       className={`text-[12px] mt-0.5 block ${
                         !notif.is_read
-                          ? "text-[#3626f4] font-semibold"
+                          ? "text-[#4F6EF7] font-semibold"
                           : "text-gray-400"
                       }`}
                     >
@@ -219,7 +219,7 @@ const NotificationPanel = () => {
                     </span>
                   </div>
                   {!notif.is_read && (
-                    <div className="w-2.5 h-2.5 rounded-full bg-[#3626f4] shrink-0 mt-2" />
+                    <div className="w-2.5 h-2.5 rounded-full bg-[#4F6EF7] shrink-0 mt-2 shadow-[0_0_8px_rgba(79,110,247,0.4)]" />
                   )}
                 </div>
               ))
@@ -229,7 +229,7 @@ const NotificationPanel = () => {
           <div className="border-t border-gray-100 px-5 py-3">
             <button
               onClick={handleViewAll}
-              className="w-full text-center text-[13px] cursor-pointer font-semibold text-[#3626f4] hover:text-[#2a1dc0] transition-colors py-1"
+              className="w-full text-center text-[13px] cursor-pointer font-semibold text-[#4F6EF7] hover:text-[#3d5ce5] transition-colors py-1"
             >
               Xem tất cả thông báo
             </button>

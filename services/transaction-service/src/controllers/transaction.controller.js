@@ -2,7 +2,7 @@ import db from "../models/index.js";
 import { Op } from "sequelize";
 const { sequelize, Transaction, Category } = db;
 import { success, error, paginated } from "../utils/response.js";
-import { publishEvent }  from "../kafka/producer.js";
+import { publishEvent } from "../kafka/producer.js";
 // GET /transactions/:id
 async function getById(req, res) {
   try {
@@ -33,6 +33,7 @@ async function getAll(req, res) {
       category_id,
       start_date,
       end_date,
+      search,
       limit = 20,
       offset = 0,
     } = req.query;
@@ -41,6 +42,7 @@ async function getAll(req, res) {
     if (type) where.type = type;
     if (category_id) where.category_id = category_id;
     if (user_id) where.user_id = user_id;
+    if (search) where.description = { [Op.like]: `%${search}%` };
     if (start_date || end_date) {
       where.transaction_date = {};
       if (start_date) where.transaction_date[Op.gte] = start_date;
@@ -118,7 +120,7 @@ async function create(req, res) {
     }
     const transactionData = { ...req.body, user_id: req.userId };
     const tx = await Transaction.create(transactionData);
-    await publishEvent('transaction.created',{
+    await publishEvent("transaction.created", {
       userId: req.userId,
       transactionId: tx.id,
       amount: tx.amount,
@@ -145,7 +147,9 @@ async function create(req, res) {
 // PUT /transactions/:id
 async function update(req, res) {
   try {
-    const tx = await Transaction.findOne({ where: { id: req.params.id, user_id: req.userId } });
+    const tx = await Transaction.findOne({
+      where: { id: req.params.id, user_id: req.userId },
+    });
     if (!tx) return error(res, "Transaction not found", 404);
     if (req.body.category_id) {
       const category = await Category.findByPk(req.body.category_id);
@@ -171,7 +175,9 @@ async function update(req, res) {
 // DELETE /transactions/:id
 async function remove(req, res) {
   try {
-    const tx = await Transaction.findOne({ where: { id: req.params.id, user_id: req.userId } });
+    const tx = await Transaction.findOne({
+      where: { id: req.params.id, user_id: req.userId },
+    });
     if (!tx) return error(res, "Transaction not found", 404);
     await tx.destroy();
     return success(res, { message: "Transaction deleted" });
