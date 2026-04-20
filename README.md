@@ -1,217 +1,124 @@
-# 🧩 Microservices Assignment Starter Template
+# Hệ thống Quản lý Tài chính Cá nhân (Expense Management)
 
-This repository is a **starter template** for building a microservices-based system. Use it as a base for your group assignment.
-
-> **Technology-agnostic**: You are free to choose any programming language, framework, or database for each service.
+> Hệ thống microservices tự động hóa quy trình theo dõi thu chi, kiểm soát ngân sách và cảnh báo vượt hạn mức cho người dùng cá nhân.
 
 ---
 
-## 👥 Team Members
+## Team Members
 
 | Name | Student ID | Role | Contribution |
-|------|------------|------|-------------|
-| ...  | ...        | ...  | ...         |
+|---|---|---|---|
+| Nguyễn Viết Quyền | B22DCCN676 | Trưởng nhóm | Phân tích thiết kế hệ thống. Xây dựng API Gateway, AI Service, Transaction Service |
+| Nguyễn Tân Thành | B22DCCN796 | Thành viên | Phân tích thiết kế hệ thống. Xây dựng Identity Service, Notification Service, tích hợp Kafka |
+| Bùi Văn Hiến | B22DCCN292 | Thành viên | Phân tích thiết kế hệ thống. Xây dựng Budget Service, Report Service |
 
 ---
 
-## 📁 Project Structure
+## Business Process
 
-```
-microservices-assignment-starter/
-├── README.md                       # This file — project overview
-├── .env.example                    # Environment variable template
-├── docker-compose.yml              # Multi-container orchestration
-├── Makefile                        # Common development commands
-│
-├── docs/                           # 📖 Documentation
-│   ├── analysis-and-design.md      # System analysis & service design
-│   ├── architecture.md             # Architecture overview & diagrams
-│   ├── asset/                      # Images, diagrams, visual assets
-│   └── api-specs/                  # OpenAPI 3.0 specifications
-│       ├── service-a.yaml
-│       └── service-b.yaml
-│
-├── frontend/                       # 🖥️ Frontend application
-│   ├── Dockerfile
-│   ├── readme.md
-│   └── src/
-│
-├── gateway/                        # 🚪 API Gateway / reverse proxy
-│   ├── Dockerfile
-│   ├── readme.md
-│   └── src/
-│
-├── services/                       # ⚙️ Backend microservices
-│   ├── service-a/
-│   │   ├── Dockerfile
-│   │   ├── readme.md
-│   │   └── src/
-│   └── service-b/
-│       ├── Dockerfile
-│       ├── readme.md
-│       └── src/
-│
-├── scripts/                        # 🔧 Utility scripts
-│   └── init.sh
-│
-├── .ai/                            # 🤖 AI-assisted development
-│   ├── AGENTS.md                   # Agent instructions (source of truth)
-│   ├── vibe-coding-guide.md        # Hướng dẫn vibe coding
-│   └── prompts/                    # Reusable prompt templates
-│       ├── new-service.md
-│       ├── api-endpoint.md
-│       ├── create-dockerfile.md
-│       ├── testing.md
-│       └── debugging.md
-│
-├── .github/copilot-instructions.md # GitHub Copilot instructions
-├── .cursorrules                    # Cursor AI instructions
-├── .windsurfrules                  # Windsurf AI instructions
-└── CLAUDE.md                       # Claude Code instructions
-```
+**Domain:** Quản lý tài chính cá nhân (Personal Finance Management)
+
+**Bài toán:** Người dùng gặp khó khăn trong việc theo dõi chi tiêu liên tục và thiếu cơ chế cảnh báo tự động khi mức chi tiêu sắp vượt ngưỡng ngân sách đã đặt ra.
+
+**Quy trình được tự động hóa:** Người dùng thêm một giao dịch chi tiêu → Hệ thống lưu giao dịch, tự động kiểm tra ngân sách theo danh mục → Nếu chi tiêu vượt ngưỡng cảnh báo (ví dụ 80% hạn mức), hệ thống tự động phát thông báo đến người dùng. Ngoài ra, AI Service hỗ trợ phân tích xu hướng chi tiêu và đưa ra gợi ý cải thiện.
+
+**Actor:** Người dùng cá nhân
 
 ---
 
-## 🚀 Getting Started
-
-### Prerequisites
-
-- [Docker Desktop](https://docs.docker.com/get-docker/) (includes Docker Compose)
-- [Git](https://git-scm.com/)
-- An AI coding tool (recommended): [GitHub Copilot](https://github.com/features/copilot), [Cursor](https://cursor.sh), [Windsurf](https://codeium.com/windsurf), or [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
-
-### Quick Start
-
-```bash
-# 1. Clone this repository
-git clone https://github.com/hungdn1701/microservices-assignment-starter.git
-cd microservices-assignment-starter
-
-# 2. Initialize the project
-bash scripts/init.sh
-# Or manually:
-cp .env.example .env
-
-# 3. Build and run all services
-docker compose up --build
-
-# 4. Verify services are running
-curl http://localhost:8080   # Gateway
-curl http://localhost:5001   # Service A
-curl http://localhost:5002   # Service B
-curl http://localhost:3000   # Frontend
-```
-
-### Using Make (optional)
-
-```bash
-make help      # Show all available commands
-make init      # Initialize project
-make up        # Build and start all services
-make down      # Stop all services
-make logs      # View logs
-make clean     # Remove everything
-```
-
----
-
-## 🏗️ Architecture
+## Architecture
 
 ```mermaid
 graph LR
-    U[User] --> FE[Frontend :3000]
-    FE --> GW[API Gateway :8080]
-    GW --> SA[Service A :5001]
-    GW --> SB[Service B :5002]
-    SA --> DB1[(Database A)]
-    SB --> DB2[(Database B)]
+    User[Người dùng] --> FE[Frontend\n:3000]
+    FE --> GW[API Gateway\n:8080]
+
+    GW --> ID[Identity Service\n:5001]
+    GW --> TX[Transaction Service\n:5002]
+    GW --> BU[Budget Service\n:5003]
+    GW --> RP[Report Service\n:5004]
+    GW --> AI[AI Service\n:5005]
+    GW --> NT[Notification Service\n:5006]
+
+    TX -->|transaction.created| KF[Kafka]
+    KF -->|transaction.created| BU
+    BU -->|budget.alert| KF
+    KF -->|budget.alert| NT
+
+    ID --- DBM[(MySQL\nidentity_db)]
+    TX --- DBT[(MySQL\ntransaction_db)]
+    BU --- DBB[(MySQL\nbudget_db)]
+    AI --- MG[(MongoDB\nai_history_db)]
+    NT --- MN[(MongoDB\nnotification_db)]
 ```
 
-- **Frontend** → User interface, communicates only with the Gateway
-- **Gateway** → Routes requests to appropriate backend services
-- **Services** → Independent microservices, each with their own database
-- **Communication** → REST APIs over Docker Compose network
-
-> 📖 Full architecture documentation: [`docs/architecture.md`](docs/architecture.md)
-
----
-
-## 🤖 AI-Assisted Development (Vibe Coding)
-
-This repo is pre-configured for **AI-powered development**. Each AI tool auto-loads its instruction file:
-
-| Tool | Config File |
-|------|-------------|
-| GitHub Copilot | `.github/copilot-instructions.md` |
-| Cursor | `.cursorrules` |
-| Claude Code | `CLAUDE.md` |
-| Windsurf | `.windsurfrules` |
-
-All instruction files point to [`.ai/AGENTS.md`](.ai/AGENTS.md) as the single source of truth.
-Ready-to-use prompt templates are in [`.ai/prompts/`](.ai/prompts/).
-
-> 📖 Full guide (Vietnamese): [`.ai/vibe-coding-guide.md`](.ai/vibe-coding-guide.md)
+| Component | Responsibility | Tech Stack | Port |
+|---|---|---|---|
+| Frontend | Giao diện người dùng | React 18, Vite, TailwindCSS | 3000 |
+| API Gateway | Điểm vào duy nhất, xác thực và định tuyến request | Node.js, Express | 8080 |
+| Identity Service | Đăng ký, đăng nhập, cấp phát và quản lý JWT | Node.js, Express, MySQL | 5001 |
+| Transaction Service | Quản lý giao dịch thu/chi và danh mục | Node.js, Express, Sequelize, MySQL | 5002 |
+| Budget Service | Thiết lập ngân sách, kiểm tra hạn mức qua Kafka | Java, Spring Boot, MySQL | 5003 |
+| Report Service | Tổng hợp báo cáo và xu hướng chi tiêu | Java, Spring Boot | 5004 |
+| AI Service | Phân tích chi tiêu, dự đoán, hỗ trợ chat tài chính bằng LLM | Node.js, Express, MongoDB | 5005 |
+| Notification Service | Nhận event Kafka, lưu và quản lý thông báo | Node.js, Express, MongoDB | 5006 |
+| MySQL | Cơ sở dữ liệu quan hệ cho 3 service | MySQL 8.0 | 3306 |
+| MongoDB | Cơ sở dữ liệu NoSQL cho AI và Notification | MongoDB 7 | 27017 |
+| Kafka | Message broker xử lý sự kiện bất đồng bộ | Confluent Kafka | 9092 |
 
 ---
 
-## 📋 Recommended Workflow
+## Quick Start
 
-### Phase 1: Analysis & Design
-- [ ] Read and understand this starter template
-- [ ] Choose your business domain and use case
-- [ ] Document analysis in [`docs/analysis-and-design.md`](docs/analysis-and-design.md)
-- [ ] Design system architecture in [`docs/architecture.md`](docs/architecture.md)
+**Yêu cầu:** Docker và Docker Compose đã được cài đặt.
 
-### Phase 2: API Design
-- [ ] Define APIs using OpenAPI 3.0 in [`docs/api-specs/`](docs/api-specs/)
-- [ ] Include all endpoints, request/response schemas
-- [ ] Review API design with the team
+```bash
+# Clone repository
+git clone https://github.com/jnp2018/mid-project-676292796
+cd mid-project-676292796
 
-### Phase 3: Implementation
-- [ ] Choose tech stack for each service (can be different per service!)
-- [ ] Update Dockerfiles for each service
-- [ ] Implement `GET /health` endpoint in every service
-- [ ] Implement business logic and API endpoints
-- [ ] Configure API Gateway routing
-- [ ] Build frontend UI
+# Khởi chạy toàn bộ hệ thống
+docker compose up --build
 
-### Phase 4: Testing & Documentation
-- [ ] Write unit and integration tests
-- [ ] Verify `docker compose up --build` starts everything
-- [ ] Update service `readme.md` files
-- [ ] Update this `README.md` with your project details
+# Hoặc chạy nền
+docker compose up --build -d
+```
 
----
+Kiểm tra hệ thống hoạt động:
 
-## 🧪 Development Guidelines
+```bash
+# Health check từng service (qua Gateway)
+curl http://localhost:8080/api/auth/health
+curl http://localhost:8080/api/transactions/health
+curl http://localhost:8080/api/budgets/health
+curl http://localhost:8080/api/reports/health
+curl http://localhost:8080/api/ai/health
+curl http://localhost:8080/api/notifications/health
 
-- **Health checks**: Every service MUST expose `GET /health` → `{"status": "ok"}`
-- **Environment**: Use `.env` for configuration, never hardcode secrets
-- **Networking**: Services communicate via Docker Compose DNS (use service names, not `localhost`)
-- **API specs**: Keep OpenAPI specs in sync with implementation
-- **Git workflow**: Use branches, write meaningful commit messages, commit often
+# Truy cập frontend
+open http://localhost:3000
+```
 
 ---
 
-## 👩‍🏫 Assignment Submission Checklist
+## Documentation
 
-- [ ] `README.md` updated with team info, service descriptions, and usage instructions
-- [ ] All services start with `docker compose up --build`
-- [ ] Every service has a working `GET /health` endpoint
-- [ ] API documentation complete in `docs/api-specs/`
-- [ ] Architecture documented in `docs/architecture.md`
-- [ ] Analysis and design documented in `docs/analysis-and-design.md`
-- [ ] Each service has its own `readme.md`
-- [ ] Code is clean, organized, and follows chosen language conventions
-- [ ] Tests are included and passing
+| Tài liệu | Mô tả |
+|---|---|
+| [docs/analysis-and-design.md](docs/analysis-and-design.md) | Phân tích và thiết kế hệ thống theo hướng tiếp cận Step-by-Step |
+| [docs/analysis-and-design-ddd.md](docs/analysis-and-design-ddd.md) | Phân tích và thiết kế theo Domain-Driven Design |
+| [docs/architecture.md](docs/architecture.md) | Kiến trúc hệ thống, pattern lựa chọn, sơ đồ triển khai |
+| [docs/api-specs/identity-service.yaml](docs/api-specs/identity-service.yaml) | OpenAPI spec — Identity Service (đăng ký, đăng nhập, JWT) |
+| [docs/api-specs/transaction-service.yaml](docs/api-specs/transaction-service.yaml) | OpenAPI spec — Transaction Service (giao dịch, danh mục) |
+| [docs/api-specs/budget-service.yaml](docs/api-specs/budget-service.yaml) | OpenAPI spec — Budget Service (ngân sách) |
+| [docs/api-specs/report-service.yaml](docs/api-specs/report-service.yaml) | OpenAPI spec — Report Service (báo cáo) |
+| [docs/api-specs/ai-service.yaml](docs/api-specs/ai-service.yaml) | OpenAPI spec — AI Service (phân tích, dự đoán, chat) |
+| [docs/api-specs/notification-service.yaml](docs/api-specs/notification-service.yaml) | OpenAPI spec — Notification Service (thông báo) |
+| [.ai/vibe-coding-guide.md](.ai/vibe-coding-guide.md) | Hướng dẫn phát triển với AI (vibe coding) |
 
 ---
 
-## Author
+## Giấy phép
 
-This template was created by **Hung Dang**.
-- Email: hungdn@ptit.edu.vn
-- GitHub: [hungdn1701](https://github.com/hungdn1701)
-
-Good luck! 💪🚀
+Dự án sử dụng [MIT License](LICENSE).
 
