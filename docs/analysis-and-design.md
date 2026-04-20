@@ -36,55 +36,6 @@ Describe the specific business process (use case) your system addresses:
 **Process Diagram:**
 ![Process Diagram](asset/Process%20Diagram.png)
 
-```plantuml
-@startuml
-|Người dùng|
-start
-:Mở ứng dụng & Đăng nhập;
-|Gateway & Identity Service|
-:Xác thực người dùng;
-if (Token hợp lệ?) then (Không)
-  :Trả về lỗi 401;
-  stop
-else (Có)
-endif
-|Người dùng|
-:Nhập thông tin giao dịch chi tiêu\n(Số tiền, Danh mục, Ngày, Ghi chú);
-:Bấm "Thêm Giao Dịch";
-|Transaction Service|
-:Tiếp nhận yêu cầu lưu giao dịch;
-:Nhận JWT / UserID;
-:Validate Dữ liệu (Amount, Category_ID);
-if (Category hợp lệ?) then (Không)
-  :Trả về 400 Bad Request;
-  stop
-else (Có)
-  :Lưu giao dịch vào MySQL;
-  :Gọi Kafka Producer phát event 'transaction.created';
-  :Trả về Object Transaction (201 Created);
-endif
-|Người dùng|
-:Nhận thông báo "Thêm giao dịch thành công";
-|Budget Service (Background)|
-:Nhận Event "transaction.created";
-:Gọi REST sang Transaction Service\nlấy Tổng chi tiêu hiện tại (getTotalSpent);
-:Lấy thông tin Ngân sách (Budget limit) từ MySQL;
-:Tính % = (Tổng chi / AmountLimit) * 100;
-if (% >= Ngưỡng Alert?) then (Có)
-  :Tạo cảnh báo vượt ngân sách;
-  :Gửi Event "budget.alert" qua Kafka;
-  |Notification Service (Background)|
-  :Nhận Event "budget.alert";
-  :Lưu thông báo vào MongoDB;
-  :Gửi Push Notification/Email tới Người dùng;
-else (Không)
-  |Budget Service (Background)|
-  :Cập nhật trạng thái Ngân sách thành 'An toàn';
-endif
-stop
-@enduml
-```
-
 ### 1.2 Existing Automation Systems
 
 Các hệ thống / database hiện có liên quan đến quy trình này trong hệ thống:
@@ -219,62 +170,7 @@ Dựa trên Yêu cầu phi chức năng (1.3) và sự phân cụm, chúng ta đ
 
 Biểu đồ tương tác giữa các service tham gia vào quy trình thêm chi tiêu, kiểm tra hạn mức và thông báo qua Kafka.
 
-```plantuml
-@startuml
-title Sequence Diagram — Tạo giao dịch & Kiểm tra Ngân sách
-
-actor "Người dùng" as User
-participant "Frontend\n(React)" as FE
-participant "API Gateway\n:8080" as GW
-participant "Identity Service\n(Node.js)" as Auth
-participant "Transaction Service\n(Node.js)" as Txn
-database "MySQL\n(transaction_db)" as TxnDB
-queue "Apache Kafka" as Kafka
-participant "Budget Service\n(Spring Boot)" as Budget
-database "MySQL\n(budget_db)" as BudgetDB
-participant "Notification Service\n(Node.js)" as Noti
-database "MongoDB\n(notification_db)" as NotiDB
-
-== Phase 1: Đồng bộ — Tạo giao dịch ==
-
-User -> FE: Nhập thông tin chi tiêu\n(amount, category, date, note)
-FE -> GW: POST /api/transactions\n[Authorization: Bearer <JWT>]
-GW -> GW: Kiểm tra Bearer Token\n(middleware auth)
-GW -> Txn: Forward request (proxy)\n[Header x-user-id attached]
-Txn -> Txn: Validate body\n(amount > 0, category_id tồn tại)
-Txn -> TxnDB: INSERT INTO transactions
-TxnDB --> Txn: OK (row saved)
-Txn -> Kafka: publish("transaction.created",\n{userId, amount, category_id, type})
-Txn --> GW: 201 Created + Transaction JSON
-GW --> FE: 201 Created
-FE --> User: Hiển thị "Thêm giao dịch thành công"
-
-== Phase 2: Bất đồng bộ — Kiểm tra Ngân sách ==
-
-Kafka -> Budget: consume("transaction.created")
-Budget -> BudgetDB: SELECT * FROM budgets\nWHERE user_id = ? AND category_id = ?
-BudgetDB --> Budget: Budget config\n(amountLimit, alertThreshold, period)
-Budget -> Txn: GET /transactions/balance\n?user_id=...&category_id=...&start_date=...&end_date=...
-note right: Gọi REST đồng bộ\nđể lấy tổng chi chính xác
-Txn -> TxnDB: SUM(amount) WHERE type='expense'
-TxnDB --> Txn: totalSpent
-Txn --> Budget: {expense: totalSpent}
-Budget -> Budget: percentage = (totalSpent / amountLimit) * 100
-
-alt percentage >= alertThreshold (VD: 80%)
-    Budget -> Kafka: publish("budget.alert",\n{userId, budgetId, percentage, status})
-  
-    == Phase 3: Bất đồng bộ — Gửi thông báo ==
-    Kafka -> Noti: consume("budget.alert")
-    Noti -> Noti: Định dạng nội dung thông báo
-    Noti -> NotiDB: INSERT notification document
-    NotiDB --> Noti: OK
-else percentage < alertThreshold
-    Budget -> Budget: Log: trạng thái "An toàn"
-end
-
-@enduml
-```
+![Service Composition Candidates — Sequence Diagram](asset/CompositionCandidates.jpg)
 
 ---
 
@@ -299,27 +195,13 @@ Luồng nghiệp vụ xử lý nội bộ của TẤT CẢ các Service tham gia
 
 **1. Identity Service:**
 
-```plantuml
-@startuml
-start
-:Nhận Yêu cầu POST /auth/login;
-:Tìm kiếm Email trong Database MySQL;
-if (Tồn tại User?) then (Có)
-  :Kiểm tra mật khẩu (Bcrypt compare);
-  if (Mật khẩu trùng khớp?) then (Có)
-    :Tạo JWT Access Token & Refresh Token;
-    :Trả về 200 OK & Body có chứa Token;
-    stop
-  else (Không)
-  endif
-else (Không)
-endif
-:Trả về 401 Unauthorized;
-stop
-@enduml
-```
+Identity Service xử lý xác thực người dùng qua 5 endpoint chính, phân nhánh theo loại yêu cầu. Khi đăng ký thành công, service phát sự kiện `user.registered` qua Kafka để Notification Service gửi thông báo chào mừng.
 
-**2. Transaction Service:**
+![Identity Service — Service Logic Design](asset/identity-service.jpg)
+
+
+
+**2. Transaction Service:****
 
 ```plantuml
 @startuml
@@ -387,22 +269,69 @@ endif
 
 **5. Notification Service:**
 
+Notification Service hoạt động theo 2 luồng song song: (A) **Kafka Consumer** lắng nghe 3 topics (`user.registered`, `budget.alert`, `ai.insight`) để tự động tạo thông báo trong nền, và (B) **REST API** cung cấp 6 endpoints cho Frontend đọc, đánh dấu và xóa thông báo. Dữ liệu lưu trữ trên MongoDB (notification_db) dưới dạng Document với schema linh hoạt.
+
+**5a. Kafka Consumer — Tự động tạo thông báo (Background):**
+
+![Notification Service — Kafka Consumer](asset/KafkaConsumer.jpg)
+
+**5b. REST API — Quản lý thông báo cho User:**
+
+![Notification Service — REST API Endpoints](asset/notification-service.jpg)
+
+**6. AI Service:**
+
 ```plantuml
 @startuml
 start
-:Lắng nghe Kafka Topic (budget.alert);
-:Lấy cấu trúc dữ liệu status, percentage từ Message Payload;
-:Định dạng text cho nội dung thông báo;
-:Lưu Notification Document vào Database MongoDB;
-if (Lưu thành công?) then (Có)
-  :Kích hoạt Update thông báo (có thể qua SSE/Websocket sau này);\nHiện tại, count_unread ++ ;
+:Nhận Yêu cầu POST /ai/categorize;
+:Lấy chuỗi 'transaction_description';
+:Xây dựng System Prompt (Kèm danh sách\ncác danh mục được hỗ trợ);
+:Gửi Request tới LLM (OpenRouter / OpenAI APIs);
+if (Nhận được phản hồi Data?) then (Có)
+  :Trích xuất ID Danh mục từ Text JSON trả về;
+  :Trả về 200 OK & ID Danh mục phù hợp nhất;
   stop
 else (Không)
-  :Ghi Log báo Error & Đợi Retry;
+  :Trả về 503 LLM Unavailable;
   stop
 endif
 @enduml
 ```
+
+
+
+```plantuml
+@startuml
+title Notification Service — Kafka Consumer (Background)
+start
+:Kafka Consumer đang lắng nghe\n3 topics: user.registered, budget.alert, ai.insight;
+:Nhận message từ Kafka Broker;
+:Parse JSON payload từ message.value;
+
+switch (Topic nhận được?)
+case (user.registered)
+  :Tạo Notification data:\ntype = "daily_reminder"\ntitle = "Chào mừng bạn!"\nmessage = "Xin chào {email}! Tài khoản được tạo thành công.";
+  note right: Event từ\nIdentity Service\nkhi user đăng ký
+case (budget.alert)
+  :Tạo Notification data:\ntype = "budget_alert"\ntitle = "Cảnh báo ngân sách"\nmessage = "Bạn đã dùng {percentage}% ngân sách {budgetName}."\ndata = {budgetId, budgetName, percentage, spent, limit};
+  note right: Event từ\nBudget Service\nkhi vượt ngưỡng
+case (ai.insight)
+  :Tạo Notification data:\ntype = "ai_insight"\ntitle = "Phân tích AI mới"\nmessage = payload.summary\ndata = {insightId};
+  note right: Event từ\nAI Service\nkhi có phân tích mới
+case (unknown topic)
+  :console.warn("unknown topic");
+  stop
+endswitch
+
+:new Notification(notificationData);
+:notification.save() → MongoDB notification_db;
+:Log: "Notification saved for user [userId]";
+stop
+@enduml
+```
+
+**5b. REST API — Quản lý thông báo cho User:**
 
 **6. AI Service:**
 

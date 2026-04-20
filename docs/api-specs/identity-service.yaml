@@ -4,46 +4,277 @@
 openapi: 3.0.3
 info:
   title: Identity Service API
-  description: Service quản lý người dùng, đăng ký, đăng nhập và xác thực (JWT)
+  description: |
+    Service quản lý người dùng, đăng ký, đăng nhập và xác thực (JWT).
+    Khi đăng ký thành công, service phát Kafka event `user.registered` để Notification Service gửi thông báo chào mừng.
   version: 1.0.0
 
 servers:
   - url: http://localhost:5001
     description: Identity Service (Trực tiếp)
-  - url: http://localhost:8080/api/auth
+  - url: http://localhost:8080/api
     description: Qua Gateway
 
 paths:
   /health:
     get:
       summary: Health check
+      tags: [System]
       responses:
         '200':
           description: Service is healthy
-            
-  /auth/login:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /auth/register:
     post:
-      summary: Đăng nhập
+      summary: Đăng ký tài khoản mới
+      description: |
+        Tạo tài khoản mới với email, password và name.
+        Sau khi thành công, phát Kafka event `user.registered` và trả về JWT token.
+      tags: [Authentication]
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [email, password, name]
               properties:
-                email: 
+                email:
                   type: string
+                  format: email
+                  example: user@example.com
                 password:
                   type: string
+                  minLength: 1
+                  example: "123456"
+                name:
+                  type: string
+                  example: "Nguyễn Văn A"
+      responses:
+        '201':
+          description: Đăng ký thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: User registered successfully
+                  token:
+                    type: string
+                    description: JWT token (24h)
+                  user:
+                    $ref: '#/components/schemas/UserBasic'
+        '400':
+          description: Bad Request — Thiếu email, password hoặc name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict — Email đã tồn tại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/login:
+    post:
+      summary: Đăng nhập
+      description: Xác thực email/password, trả về Access Token (1h) và Refresh Token (7d).
+      tags: [Authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                password:
+                  type: string
+                  example: "123456"
       responses:
         '200':
-          description: OK - Trả về AccessToken và RefreshToken
+          description: Đăng nhập thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: login successful
+                  accessToken:
+                    type: string
+                    description: JWT Access Token (1h)
+                  refreshToken:
+                    type: string
+                    description: JWT Refresh Token (7d)
+                  user:
+                    $ref: '#/components/schemas/UserProfile'
+        '400':
+          description: Bad Request — Thiếu email hoặc password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
-          description: Unauthorized
-          
-  /auth/register:
+          description: Unauthorized — Email hoặc password sai
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/refresh:
     post:
-      summary: Đăng ký tài khoản mới
+      summary: Làm mới Access Token
+      description: Dùng Refresh Token để lấy Access Token mới khi token cũ hết hạn.
+      tags: [Authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  description: JWT Refresh Token đã nhận từ /auth/login
+      responses:
+        '200':
+          description: Làm mới token thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+                    description: JWT Access Token mới (1h)
+        '400':
+          description: Bad Request — Thiếu refreshToken
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized — Refresh token không hợp lệ, hết hạn hoặc user không tồn tại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/me:
+    get:
+      summary: Lấy thông tin tài khoản hiện tại
+      description: Trả về thông tin user dựa trên JWT token trong header Authorization.
+      tags: [Authentication]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Trả về Object User
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/UserFull'
+        '401':
+          description: Unauthorized — Token không hợp lệ hoặc đã bị blacklist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not Found — User không tồn tại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/logout:
+    post:
+      summary: Đăng xuất (Token Blacklist)
+      description: |
+        Thêm token hiện tại vào bảng token_blacklist trong MySQL.
+        Token đã blacklist sẽ bị từ chối ở Auth Middleware của mọi request tiếp theo.
+      tags: [Authentication]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Đăng xuất thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Logged out successfully
+        '401':
+          description: Unauthorized — Token không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /users/{id}:
+    put:
+      summary: Cập nhật thông tin profile (name, avatar_url)
+      description: Chỉ cho phép user tự cập nhật profile của chính mình.
+      tags: [User Management]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: UUID của user cần cập nhật
       requestBody:
         required: true
         content:
@@ -53,30 +284,50 @@ paths:
               properties:
                 name:
                   type: string
-                email: 
+                  example: "Nguyễn Văn B"
+                avatar_url:
                   type: string
-                password:
-                  type: string
-      responses:
-        '201':
-          description: Created
-        '400':
-          description: Bad Request
-        '409':
-          description: Conflict (Email đã tồn tại)
-
-  /auth/me:
-    get:
-      summary: Lấy thông tin tài khoản hiện tại
-      security:
-        - bearerAuth: []
+                  format: uri
+                  example: "https://example.com/avatar.jpg"
       responses:
         '200':
-          description: Trả về Object User
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Profile updated
+                  user:
+                    $ref: '#/components/schemas/UserFull'
+        '400':
+          description: Bad Request — Không có name hoặc avatar_url
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden — Không thể cập nhật profile người khác
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
-  /users/{id}:
+  /users/{id}/password:
     put:
-      summary: Cập nhật thông tin profile (name, avatar_url)
+      summary: Đổi mật khẩu
+      description: |
+        Đổi mật khẩu của user. Yêu cầu nhập đúng mật khẩu hiện tại và mật khẩu mới (tối thiểu 6 ký tự).
+        Chỉ cho phép user tự đổi mật khẩu của chính mình.
+      tags: [User Management]
       security:
         - bearerAuth: []
       parameters:
@@ -85,9 +336,64 @@ paths:
           required: true
           schema:
             type: string
+            format: uuid
+          description: UUID của user cần đổi mật khẩu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword:
+                  type: string
+                  description: Mật khẩu hiện tại
+                newPassword:
+                  type: string
+                  minLength: 6
+                  description: Mật khẩu mới (tối thiểu 6 ký tự)
       responses:
         '200':
-          description: Cập nhật thành công
+          description: Đổi mật khẩu thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Password changed successfully
+        '400':
+          description: Bad Request — Thiếu currentPassword/newPassword hoặc mật khẩu mới quá ngắn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized — Mật khẩu hiện tại sai
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden — Không thể đổi mật khẩu người khác
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not Found — User không tồn tại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
 components:
   securitySchemes:
@@ -95,3 +401,59 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+
+  schemas:
+    UserBasic:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        avatar_url:
+          type: string
+          nullable: true
+
+    UserFull:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        avatar_url:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Error message

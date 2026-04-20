@@ -4,7 +4,11 @@
 openapi: 3.0.3
 info:
   title: Notification Service API
-  description: Service quản lý và lưu trữ thông báo người dùng
+  description: |
+    Service quản lý và lưu trữ thông báo người dùng trên MongoDB.
+    Hoạt động theo 2 luồng:
+    - **Kafka Consumer (Background)**: Lắng nghe 3 topics (`user.registered`, `budget.alert`, `ai.insight`) để tự động tạo thông báo.
+    - **REST API**: Cung cấp endpoints cho Frontend đọc, đánh dấu đã đọc, xóa thông báo.
   version: 1.0.0
 
 servers:
@@ -17,44 +21,156 @@ paths:
   /health:
     get:
       summary: Health check
+      tags: [System]
       responses:
         '200':
-          description: OK
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
 
   /notifications:
     get:
-      summary: Lấy danh sách thông báo
+      summary: Lấy danh sách thông báo của user
+      description: |
+        Trả về tất cả thông báo của user hiện tại, sắp xếp theo thời gian mới nhất.
+        Kèm theo số lượng thông báo chưa đọc.
+      tags: [Notifications]
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: OK
+          description: Danh sách thông báo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  unread_count:
+                    type: integer
+                    description: Số thông báo chưa đọc
+                    example: 3
+        '400':
+          description: Bad Request — Thiếu user_id từ token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /notifications/send:
     post:
-      summary: API Gửi thông báo (Từ internal service)
+      summary: Gửi thông báo (Internal API)
+      description: |
+        API nội bộ, được gọi bởi các service khác (Budget, AI) để tạo thông báo cho user.
+        Không yêu cầu JWT authentication.
+      tags: [Internal]
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [user_id, type, title, message]
+              properties:
+                user_id:
+                  type: string
+                  description: UUID của user nhận thông báo
+                  example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                type:
+                  type: string
+                  enum: [budget_alert, daily_reminder, weekly_summary, ai_insight]
+                  description: Loại thông báo
+                  example: budget_alert
+                title:
+                  type: string
+                  description: Tiêu đề thông báo
+                  example: "Cảnh báo ngân sách"
+                message:
+                  type: string
+                  description: Nội dung thông báo
+                  example: "Bạn đã dùng 85% ngân sách Ăn uống."
+                data:
+                  type: object
+                  description: Dữ liệu bổ sung (tùy chọn)
+                  example:
+                    budgetId: "budget-123"
+                    percentage: 85
       responses:
         '201':
-          description: Created
-          
+          description: Thông báo đã được tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    description: MongoDB ObjectId của notification
+                  status:
+                    type: string
+                    example: sent
+        '400':
+          description: Bad Request — Thiếu user_id, type, title hoặc message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /notifications/unread-count:
     get:
       summary: Lấy số lượng thông báo chưa đọc
+      tags: [Notifications]
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: OK
+          description: Số thông báo chưa đọc
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unread_count:
+                    type: integer
+                    example: 5
+        '400':
+          description: Bad Request — Thiếu user_id từ token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /notifications/read/{id}:
     put:
       summary: Đánh dấu 1 thông báo đã đọc
+      tags: [Notifications]
       security:
         - bearerAuth: []
       parameters:
@@ -63,18 +179,106 @@ paths:
           required: true
           schema:
             type: string
+          description: MongoDB ObjectId của notification
       responses:
         '200':
-          description: OK
+          description: Đánh dấu thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  notification:
+                    $ref: '#/components/schemas/Notification'
+        '404':
+          description: Not Found — Notification không tồn tại hoặc không thuộc user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /notifications/read-all:
     put:
-      summary: Đánh dấu tất cả đã đọc
+      summary: Đánh dấu tất cả thông báo đã đọc
+      tags: [Notifications]
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: OK
+          description: Đánh dấu tất cả thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  modifiedCount:
+                    type: integer
+                    description: Số thông báo đã được cập nhật
+                    example: 3
+        '400':
+          description: Bad Request — Thiếu user_id từ token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /notifications/{id}:
+    delete:
+      summary: Xóa 1 thông báo
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: MongoDB ObjectId của notification cần xóa
+      responses:
+        '200':
+          description: Xóa thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Notification deleted
+        '404':
+          description: Not Found — Notification không tồn tại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
 components:
   securitySchemes:
@@ -82,3 +286,42 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+
+  schemas:
+    Notification:
+      type: object
+      properties:
+        _id:
+          type: string
+          description: MongoDB ObjectId
+        user_id:
+          type: string
+          description: UUID của user nhận thông báo
+        type:
+          type: string
+          enum: [budget_alert, daily_reminder, weekly_summary, ai_insight]
+        title:
+          type: string
+          example: "Cảnh báo ngân sách"
+        message:
+          type: string
+          example: "Bạn đã dùng 85% ngân sách Ăn uống."
+        data:
+          type: object
+          description: Dữ liệu bổ sung tùy theo type
+        is_read:
+          type: boolean
+          default: false
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Error message
