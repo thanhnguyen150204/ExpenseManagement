@@ -31,5 +31,9 @@ public class BudgetRequest {
     @Max(value = 100, message = "alert_threshold must be at most 100")
     private Integer alertThreshold;
 
+    @Builder.Default
     private Boolean isActive = true;
+
+    @Builder.Default
+    private Boolean isRecurring = false;
 }

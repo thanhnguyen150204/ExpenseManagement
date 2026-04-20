@@ -16,6 +16,9 @@ public class BudgetStatusResponse {
     @JsonProperty("budget_id")
     private UUID budgetId;
 
+    @JsonProperty("category_id")
+    private UUID categoryId;
+
     private String category;
 
     private BigDecimal limit;

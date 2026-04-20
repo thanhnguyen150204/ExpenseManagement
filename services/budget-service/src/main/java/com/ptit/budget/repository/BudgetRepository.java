@@ -15,4 +15,6 @@ public interface BudgetRepository extends JpaRepository<Budget, UUID> {
     List<Budget> findByUserIdAndIsActiveTrue(UUID userId);
 
     List<Budget> findByUserIdAndPeriod(UUID userId, Budget.Period period);
+
+    List<Budget> findByIsActiveTrueAndIsRecurringTrueAndPeriod(Budget.Period period);
 }

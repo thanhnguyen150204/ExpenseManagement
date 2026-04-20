@@ -89,6 +89,7 @@ public class BudgetServiceImpl implements BudgetService {
 
             return BudgetStatusResponse.builder()
                     .budgetId(budget.getId())
+                    .categoryId(budget.getCategoryId())
                     .category(transactionClient.getCategoryName(budget.getCategoryId()))
                     .limit(limit)
                     .spent(spent)

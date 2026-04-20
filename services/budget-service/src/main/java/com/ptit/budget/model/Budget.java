@@ -39,7 +39,12 @@ public class Budget {
     private Integer alertThreshold; // e.g. 80 = alert at 80%
 
     @Column(name = "is_active", nullable = false)
+    @Builder.Default
     private Boolean isActive = true;
+
+    @Column(name = "is_recurring", nullable = false)
+    @Builder.Default
+    private Boolean isRecurring = false;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
