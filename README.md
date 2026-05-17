@@ -2,15 +2,6 @@
 
 > Hệ thống microservices tự động hóa quy trình theo dõi thu chi, kiểm soát ngân sách và cảnh báo vượt hạn mức cho người dùng cá nhân.
 
----
-
-## Team Members
-
-| Name | Student ID | Role | Contribution |
-|---|---|---|---|
-| Nguyễn Viết Quyền | B22DCCN676 | Trưởng nhóm | Phân tích thiết kế hệ thống. Xây dựng API Gateway, AI Service, Transaction Service |
-| Nguyễn Tân Thành | B22DCCN796 | Thành viên | Phân tích thiết kế hệ thống. Xây dựng Identity Service, Notification Service, tích hợp Kafka |
-| Bùi Văn Hiến | B22DCCN292 | Thành viên | Phân tích thiết kế hệ thống. Xây dựng Budget Service, Report Service |
 
 ---
 

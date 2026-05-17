@@ -60,7 +60,7 @@ Select patterns based on business/technical justifications from your analysis.
 
 ## 4. Architecture Diagram
 
-Mã sơ đồ kiến trúc (PlantUML) cho hệ thống Quản lý Tài chính / Thiết lập Ngân Sách:
+Sơ đồ kiến trúc cho hệ thống Quản lý Tài chính:
 
 ![Architecture Diagram](asset/architecture.jpg)
 

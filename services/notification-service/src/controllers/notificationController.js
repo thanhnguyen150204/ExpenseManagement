@@ -35,7 +35,7 @@ const getNotifications = async(req, res)=>{
         if(!user_id){
             return res.status(400).json({error: 'user_id is required from token'});
         }
-        // -1 = DESC, select: hide __v field default of MonggoDB 
+        // -1 = DESC, select: hide __ field default of MonggoDB 
         const notification = await Notification.find({user_id}).sort({created_at: -1}).select('-__v'); 
         const unread_count = await Notification.countDocuments({
             user_id,
